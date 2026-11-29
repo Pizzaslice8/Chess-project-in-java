@@ -236,19 +236,25 @@ public class ChessProject {
             case 5: case 6:
                 if (getX(king) == getX(checkOrigin)) {
                     if (getY(king) > getY(checkOrigin)) deltaY = -1;
-                    else deltaY = 1;
+                    else if (getY(king) < getY(checkOrigin)) deltaY = 1;
+                    else throw new IllegalArgumentException("that wasn't supposed to happen");
                 } else if (getY(king) == getY(checkOrigin)) {
                     if (getX(king) > getX(checkOrigin)) deltaX = -1;
-                    else deltaX = 1;
-                }
+                    else if (getX(king) < getX(checkOrigin)) deltaX = 1;
+                    else throw new IllegalArgumentException("that wasn't supposed to happen");
+                } else throw new IllegalArgumentException("that wasn't supposed to happen");
+                break;
             case 7: case 8:
                 if (getX(king) > getX(checkOrigin)) {
                     if (getY(king) > getY(checkOrigin)) {deltaX = -1; deltaY = -1;}
-                    else {deltaX = -1; deltaY = 1;}
-                } else {
+                    else if (getY(king) < getY(checkOrigin)) {deltaX = -1; deltaY = 1;}
+                    else throw new IllegalArgumentException("that wasn't supposed to happen");
+                } else if (getX(king) < getX(checkOrigin)) {
                     if (getY(king) > getY(checkOrigin)) {deltaX = 1; deltaY = -1;}
-                    else {deltaX = 1; deltaY = 1;}
-                }
+                    else if (getY(king) < getY(checkOrigin)) {deltaX = 1; deltaY = 1;}
+                    else throw new IllegalArgumentException("that wasn't supposed to happen");
+                } else throw new IllegalArgumentException("that wasn't supposed to happen");
+                break;
             case 9: case 10: case 11: case 12: return (1L << (checkOrigin - 1));
             default: break;
         }
@@ -1034,7 +1040,7 @@ public class ChessProject {
                 squares &= (squares-1);
             }
         }
-        if (!inCheck()) {
+        if (!inCheck() && (piece == 1 || piece == 2)) {
             if (square == 5) {
                 if (position[1] == 1 && ((pieceBoard[4] & (1L << 7)) != 0) && isEmpty(6) && isEmpty(7)) {
                     if ((opposingAttackMap & 32L) == 0 && (opposingAttackMap & 64L) == 0)
@@ -1251,7 +1257,6 @@ public class ChessProject {
         friendlyPieceSquares = occupiedSquares(position[0] == 1);
         enemyPieceSquares = occupiedSquares(position[0] == 0);
         pieceSquares = whitePieceSquares | blackPieceSquares;
-        opposingAttackMap = getCompositeBitboard(enemyPieceSquares, pieceSquares);
         long worthUpdatingHorizontal = 0L;
         long worthUpdatingDiagonal = 0L;
         if (pawnStructureChanged) {
@@ -1426,7 +1431,6 @@ public class ChessProject {
         friendlyPieceSquares = occupiedSquares(position[0] == 1);
         enemyPieceSquares = occupiedSquares(position[0] == 0);
         pieceSquares = whitePieceSquares | blackPieceSquares;
-        opposingAttackMap = getCompositeBitboard(enemyPieceSquares, pieceSquares);
         long worthUpdatingHorizontal = 0L;
         long worthUpdatingDiagonal = 0L;
         if (pawnStructureChanged) {
@@ -1521,6 +1525,7 @@ public class ChessProject {
         int checkStatus = Long.bitCount(checkingPieces);
         if (checkStatus > 1) {
             if (piece != 1 && piece != 2) return 0L;
+            opposingAttackMap = getCompositeBitboard(enemyPieceSquares, pieceSquares);
             return getBitboard(square-1, pieceSquares, piece) & (~opposingAttackMap);
         }
         int origin = Long.numberOfTrailingZeros(checkingPieces);
@@ -1528,7 +1533,10 @@ public class ChessProject {
         long basic = legalMovesBasic(square);
         long out = basic & absolutePinRestrictions[square-1];
         if (checkStatus == 1) return out & buildCheckRay(origin + 1, mailbox[origin]);
-        if (piece == 1 || piece == 2) return basic & (~opposingAttackMap);
+        if (piece == 1 || piece == 2) {
+            opposingAttackMap = getCompositeBitboard(enemyPieceSquares, pieceSquares);
+            return basic & (~opposingAttackMap);
+        }
         if (position[5] != 0) {
             //dealing with the "en passant bug"
             //for example rnb1kbnr/ppp1pppp/8/2KpPq2/8/8/PPPP1PPP/RNBQ1BNR w kq - 0 1
@@ -1656,11 +1664,12 @@ public class ChessProject {
         long friendlyPieces = squares & (~(pieceBoard[0] | pieceBoard[1]));
         long enemyPieces = enemyPieceSquares;
         long check = checkPieces();
-        if (check != 0) Arrays.fill(absolutePinRestrictions, -1L);
-        else {
+        Arrays.fill(absolutePinRestrictions, -1L);
+        if (check == 0) {
             int checkingPiece = (check == 0) ? 0 : mailbox[Long.numberOfTrailingZeros(check)];
-            while (enemyPieces != 0) {
-                int pieceSquare = Long.numberOfTrailingZeros(enemyPieces);
+            long enemyPiecesCopy = enemyPieces;
+            while (enemyPiecesCopy != 0) {
+                int pieceSquare = Long.numberOfTrailingZeros(enemyPiecesCopy);
                 int pieceid = mailbox[pieceSquare];
                 long fullVisionPotential = getBitboard(pieceSquare, enemyPieces, pieceid);
                 if (mailbox[pieceSquare] >= 3 && mailbox[pieceSquare] <= 8) {
@@ -1669,7 +1678,7 @@ public class ChessProject {
                     absolutePinRestrictions[Long.numberOfTrailingZeros(intercepting)] = (fullVisionPotential
                     | (1L << pieceSquare)) & (~(pieceBoard[0] | pieceBoard[1]));
                 }
-                enemyPieces &= (enemyPieces - 1);
+                enemyPiecesCopy &= (enemyPiecesCopy - 1);
             }
         }
         int quantity = 0;
@@ -1678,7 +1687,10 @@ public class ChessProject {
             long allMoves = legalMoves(square+1, check);
             while (allMoves != 0) {
                 int candidate = compress(square+1, Long.numberOfTrailingZeros(allMoves)+1);
-                if (isTacticalMove(candidate)) tacticalMoves[quantity++] = candidate;
+                if (isTacticalMove(candidate)) {
+
+                    tacticalMoves[quantity++] = candidate;
+                }
                 allMoves &= (allMoves - 1);
             }
             squares &= (squares - 1);
@@ -1690,11 +1702,12 @@ public class ChessProject {
         long friendlyPieces = squares & (~(pieceBoard[0] | pieceBoard[1]));
         long enemyPieces = enemyPieceSquares;
         long check = checkPieces();
-        if (check != 0) Arrays.fill(absolutePinRestrictions, -1L);
-        else {
+        Arrays.fill(absolutePinRestrictions, -1L);
+        if (check == 0) {
             int checkingPiece = (check == 0) ? 0 : mailbox[Long.numberOfTrailingZeros(check)];
-            while (enemyPieces != 0) {
-                int pieceSquare = Long.numberOfTrailingZeros(enemyPieces);
+            long enemyPiecesCopy = enemyPieces;
+            while (enemyPiecesCopy != 0) {
+                int pieceSquare = Long.numberOfTrailingZeros(enemyPiecesCopy);
                 int pieceid = mailbox[pieceSquare];
                 long fullVisionPotential = getBitboard(pieceSquare, enemyPieces, pieceid);
                 if (mailbox[pieceSquare] >= 3 && mailbox[pieceSquare] <= 8) {
@@ -1703,7 +1716,7 @@ public class ChessProject {
                     absolutePinRestrictions[Long.numberOfTrailingZeros(intercepting)] = (fullVisionPotential
                     | (1L << pieceSquare)) & (~(pieceBoard[0] | pieceBoard[1]));
                 }
-                enemyPieces &= (enemyPieces - 1);
+                enemyPiecesCopy &= (enemyPiecesCopy - 1);
             }
         }
         int quantity = 0;
@@ -1724,11 +1737,11 @@ public class ChessProject {
         int hashedMove = (t == -1) ? 0 : extractTranspositionData(dataStorage[t], 1);
         for (int j = 0; j < quantity; j++) {
             if (t >= 0 && hashedMove == legalMoveList[j]) {
-                movesWithScores[j] = ((long) (Integer.MIN_VALUE) << 32) | (hashedMove & 0xffffffffL);
+                movesWithScores[j] = (((long) (Integer.MIN_VALUE)) << 32) | (hashedMove & 0xffffffffL);
                 continue;
             }
             int score = calculateScore(legalMoveList[j]);
-            movesWithScores[j] = ((long) (~score) << 32) | (legalMoveList[j] & 0xffffffffL);
+            movesWithScores[j] = (((long) (~score)) << 32) | (legalMoveList[j] & 0xffffffffL);
         }
         //Insertion sorting is NOT FASTER, I tried
         Arrays.sort(movesWithScores, 0, quantity);
@@ -1745,7 +1758,7 @@ public class ChessProject {
             materialGain -= (piece == 1 || piece == 2) ? 180 : Math.abs(materialWorth(piece));
             if ((piece == 11 && end >= 57) || (piece == 12 && end <= 8)) materialGain += 80;
             materialGain += 180;
-            tacticalMovesWithScores[i] = ((long) (~materialGain) << 32) | (move & 0xffffffffL);
+            tacticalMovesWithScores[i] = (((long) (~materialGain)) << 32) | (move & 0xffffffffL);
         }
         Arrays.sort(tacticalMovesWithScores, 0, quantity);
         for (int i = 0; i < quantity; i++) tacticalMoves[i] = (int) tacticalMovesWithScores[i];
@@ -1864,7 +1877,7 @@ public class ChessProject {
         }
         //if checked, consider all legal moves, if not, only consider tactical moves
         int quantity;
-        if (inCheck()) {
+        if (checked) {
             quantity = generateMoves();
             sortMoves(quantity);
             System.arraycopy(legalMoveList, 0, movesStorageQ[depth], 0, quantity);
@@ -1903,6 +1916,9 @@ public class ChessProject {
                 int move = movesStorageQ[depth][i];
                 int movedPiece = mailbox[extractStart(move) - 1];
                 int captured = mailbox[extractEnd(move) - 1];
+                if (maximizing
+                ? (best + Math.abs(materialWorth(captured)) + 10 < alpha)
+                : (best - Math.abs(materialWorth(captured)) - 10 > beta)) continue;
                 boolean wcsBefore = position[1] == 1;
                 boolean wclBefore = position[2] == 1;
                 boolean bcsBefore = position[3] == 1;
@@ -1992,7 +2008,7 @@ public class ChessProject {
         if (depth == 0) return ((long)evalQ(alpha, beta, 0)) << 32;
         int quantity = generateMoves();
         if (quantity == 0) {
-            if (inCheck()) return (position[0] == 1) ? (-8000 << 32) : (8000 << 32);
+            if (inCheck()) return (position[0] == 1) ? (-8000L << 32) : (8000L << 32);
             return 0;
         }
         sortMoves(quantity);
