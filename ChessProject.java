@@ -1108,15 +1108,15 @@ public class ChessProject {
                 position[2] = 0;
                 currentZobrist ^= zobristWCL;
             }
-            if (end == 8 && captured == 5) {
+            if (end == 8 && captured == 5 && position[1] != 0) {
                 position[1] = 0;
                 currentZobrist ^= zobristWCS;
             }
-            if (end == 57 && captured == 6) {
+            if (end == 57 && captured == 6 && position[4] != 0) {
                 position[4] = 0;
                 currentZobrist ^= zobristBCL;
             }
-            if (end == 64 && captured == 6) {
+            if (end == 64 && captured == 6 && position[3] != 0) {
                 position[3] = 0;
                 currentZobrist ^= zobristBCS;
             }
@@ -1472,18 +1472,20 @@ public class ChessProject {
             opposingAttackMap = getCompositeBitboard(enemyPieceSquares, pieceSquares);
             return getBitboard(square-1, pieceSquares, piece) & (~opposingAttackMap);
         }
-        int origin = Long.numberOfTrailingZeros(checkingPieces);
-        int checkingPiece = (checkStatus == 0) ? 0 : mailbox[origin];
-        long basic = legalMovesBasic(square);
-        long out = basic & absolutePinRestrictions[square-1];
+        long basic;
         if (piece == 1 || piece == 2) {
             pieceSquares ^= (1L << (square - 1));
             opposingAttackMap = getCompositeBitboard(enemyPieceSquares, pieceSquares);
             pieceSquares |= (1L << (square - 1));
+            basic = legalMovesBasic(square);
             return basic & (~opposingAttackMap);
         }
+        int origin = Long.numberOfTrailingZeros(checkingPieces);
+        int checkingPiece = (checkStatus == 0) ? 0 : mailbox[origin];
+        basic = legalMovesBasic(square);
+        long out = basic & absolutePinRestrictions[square-1];
         if (checkStatus == 1) out &= buildCheckRay(origin + 1, mailbox[origin]);
-        if (position[5] != 0) {
+        if (position[5] != 0 && (basic & (1 << (position[5]-1))) != 0) {
             //dealing with the "en passant bug"
             //for example rnb1kbnr/ppp1pppp/8/2KpPq2/8/8/PPPP1PPP/RNBQ1BNR w kq - 0 1
             if (piece == 11) {
@@ -1759,8 +1761,8 @@ public class ChessProject {
         int checkmateMode = simpleCheckmate();
         if (checkmateMode != 0) {
             return (checkmateMode > 0)
-                ? (7000 - sizeOfKingBox(checkmateMode))
-                : (-7000 + sizeOfKingBox(checkmateMode));
+                ? (4000 - sizeOfKingBox(checkmateMode))
+                : (-4000 + sizeOfKingBox(checkmateMode));
         } //the smaller the box, the better
         nodes++;
         boolean maximizing = position[0] == 1;
@@ -1845,6 +1847,7 @@ public class ChessProject {
         return best;
     }
     static long evalDepth(int depth, int alpha, int beta, long previousResult) {
+        if (depth == maxDepth) Arrays.fill(killerMoves, false);
         if (previousResult != baseLeftBit && depth == maxDepth) {
             //aspiration window
             int evalOnly = (int)(previousResult >> 32);
@@ -1855,7 +1858,6 @@ public class ChessProject {
             long shallowSearch = evalDepth(depth, lower, higher, baseLeftBit);
             if ((shallowSearch >> 32) < higher && (shallowSearch >> 32) > lower) return shallowSearch;
         }
-        if (depth == maxDepth) Arrays.fill(killerMoves, false);
         int alphaOriginal = alpha;
         int betaOriginal = beta;
         int bound = 0;
@@ -1909,7 +1911,7 @@ public class ChessProject {
         if (depth == 0) return ((long)evalQ(alpha, beta, 0)) << 32;
         int quantity = generateMoves();
         if (quantity == 0) {
-            if (inCheck()) return (position[0] == 1) ? (-8000L << 32) : (8000L << 32);
+            if (inCheck()) return (position[0] == 1) ? (-4000L << 32) : (4000L << 32);
             return 0;
         }
         sortMoves(quantity);
