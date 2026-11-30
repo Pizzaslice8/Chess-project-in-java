@@ -18,7 +18,7 @@ public class ChessProject {
     static long[][] zobrist = new long[64][13]; //13th slot is for if the square is available for en passant
     //moves
     static int[][] movesStorage = new int[100][218];
-    static int[][] movesStorageQ = new int[100][218];
+    static int[][] movesStorageQ = new int[5][218];
     static int[] legalMoveList = new int[218]; //most number of legal moves in a position is 218
     static int[] tacticalMoves = new int[218];
     static long[] movesWithScores = new long[218];
@@ -1476,11 +1476,13 @@ public class ChessProject {
         int checkingPiece = (checkStatus == 0) ? 0 : mailbox[origin];
         long basic = legalMovesBasic(square);
         long out = basic & absolutePinRestrictions[square-1];
-        if (checkStatus == 1) return out & buildCheckRay(origin + 1, mailbox[origin]);
         if (piece == 1 || piece == 2) {
+            pieceSquares ^= (1L << (square - 1));
             opposingAttackMap = getCompositeBitboard(enemyPieceSquares, pieceSquares);
+            pieceSquares |= (1L << (square - 1));
             return basic & (~opposingAttackMap);
         }
+        if (checkStatus == 1) out &= buildCheckRay(origin + 1, mailbox[origin]);
         if (position[5] != 0) {
             //dealing with the "en passant bug"
             //for example rnb1kbnr/ppp1pppp/8/2KpPq2/8/8/PPPP1PPP/RNBQ1BNR w kq - 0 1
@@ -1773,6 +1775,7 @@ public class ChessProject {
                 beta = Math.min(beta, best);
             }
         }
+        if (depth >= 5) return best;
         //if checked, consider all legal moves, if not, only consider tactical moves
         int quantity;
         if (checked) {
