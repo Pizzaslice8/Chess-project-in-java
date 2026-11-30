@@ -105,6 +105,8 @@ public class ChessProject {
     static long[] whiteHoleRef = new long[65536];
     static long[] blackHoleRef = new long[65536];
     static long[] expandTemplate = new long[6];
+    static long[] rookRelevant = new long[64];
+    static long[] bishopRelevant = new long[64];
     static final int[] bishopDx = {1, 1, -1, -1};
     static final int[] bishopDy = {-1, 1, 1, -1};
     static final int[] rookDx = {1, 0, -1, 0};
@@ -277,6 +279,56 @@ public class ChessProject {
         if (minimum == distances3) return 3;
         return 4;
     }
+    static long relevantRookMask(int square) {
+        long mask = 0L;
+        int x = square % 8;
+        int y = square / 8;
+
+        for (int direction = 0; direction < 4; direction++) {
+            int currentX = x;
+            int currentY = y;
+
+            while (true) {
+                int nextX = currentX + rookDx[direction];
+                int nextY = currentY + rookDy[direction];
+                if (nextX < 0 || nextX >= 8 || nextY < 0 || nextY >= 8) break;
+
+                // The final square on each ray is not relevant to the hash.
+                if (currentX != x || currentY != y) {
+                    mask |= 1L << (currentX + 8 * currentY);
+                }
+
+                currentX = nextX;
+                currentY = nextY;
+            }
+        }
+        return mask;
+    }
+    static long relevantBishopMask(int square) {
+        long mask = 0L;
+        int x = square % 8;
+        int y = square / 8;
+
+        for (int direction = 0; direction < 4; direction++) {
+            int currentX = x;
+            int currentY = y;
+
+            while (true) {
+                int nextX = currentX + bishopDx[direction];
+                int nextY = currentY + bishopDy[direction];
+                if (nextX < 0 || nextX >= 8 || nextY < 0 || nextY >= 8) break;
+
+                // The final square on each ray is not relevant to the hash.
+                if (currentX != x || currentY != y) {
+                    mask |= 1L << (currentX + 8 * currentY);
+                }
+
+                currentX = nextX;
+                currentY = nextY;
+            }
+        }
+        return mask;
+    }
     static long fillWithRook(int square, long pieces) {
         long output = 1L << square;
         for (int i = 0; i < 4; i++) {
@@ -349,7 +401,8 @@ public class ChessProject {
         return output;
     }
     static int occupancyIndexRook(int squareid, long occupancy) {
-        long mask = rookVisionFull[squareid];
+        return (int) (((occupancy & rookRelevant[squareid]) * rookMagics[squareid]) >>> rookShifts[squareid]);
+        /*long mask = rookVisionFull[squareid];
         occupancy &= mask;           
         long mk = ~mask << 1;
     
@@ -367,10 +420,11 @@ public class ChessProject {
             occupancy = (occupancy ^ t) | (t >>> (1 << i));
             mk = mk & ~mp;
         }
-        return (int) occupancy;
+        return (int) occupancy;*/
     }
     static int occupancyIndexBishop(int squareid, long occupancy) {
-        long mask = bishopVisionFull[squareid];
+        return (int) (((occupancy & bishopRelevant[squareid]) * bishopMagics[squareid]) >>> bishopShifts[squareid]);
+        /*long mask = bishopVisionFull[squareid];
         occupancy &= mask;           
         long mk = ~mask << 1;
     
@@ -388,7 +442,7 @@ public class ChessProject {
             occupancy = (occupancy ^ t) | (t >>> (1 << i));
             mk = mk & ~mp;
         }
-        return (int) occupancy;
+        return (int) occupancy;*/
     }
     static long expand(long occupancy, long mask) {
         //Long.compress and Long.expand don't exist on some mobile apps for java
@@ -2037,10 +2091,23 @@ public class ChessProject {
         System.out.print("Initializing... ");
         Random generator = new Random(-0x382E4DFBA50BC32FL);
         for (int i = 0; i < 64; i++) {
-            long[] rookAddition = new long[1 << Long.bitCount(rookVisionFull[i])];
-            long[] bishopAddition = new long[1 << Long.bitCount(bishopVisionFull[i])];
-            for (int index = 0; index < rookAddition.length; index++) rookAddition[index] = fillWithRook(i, expand(index, rookVisionFull[i]));
-            for (int index = 0; index < bishopAddition.length; index++) bishopAddition[index] = fillWithBishop(i, expand(index, bishopVisionFull[i]));
+            rookRelevant[i] = relevantRookMask(i);
+            bishopRelevant[i] = relevantBishopMask(i);
+            long[] rookAddition = new long[1 << (64 - rookShifts[i])];
+            long[] bishopAddition = new long[1 << (64 - bishopShifts[i])];
+            int rookSubsets = 1 << Long.bitCount(rookRelevant[i]);
+            for (int subset = 0; subset < rookSubsets; subset++) {
+                long blockers = expand(subset, rookRelevant[i]);
+                int index = (int) ((blockers * rookMagics[i]) >>> rookShifts[i]);
+                rookAddition[index] = fillWithRook(i, blockers);
+            }
+            int bishopSubsets = 1 << Long.bitCount(bishopRelevant[i]);
+            for (int subset = 0; subset < bishopSubsets; subset++) {
+                long blockers = expand(subset, bishopRelevant[i]);
+                int index = (int) ((blockers * bishopMagics[i]) >>> bishopShifts[i]);
+                bishopAddition[index] = fillWithBishop(i, blockers);
+            }
+
             rookAttacks[i] = rookAddition;
             bishopAttacks[i] = bishopAddition;
             for (int j = 0; j < 64; j++) {
