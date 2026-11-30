@@ -70,7 +70,7 @@ public class ChessProject {
         4.30116f, 3.53553f, 2.91548f, 2.54951f, 2.54951f, 2.91548f, 3.53553f, 4.30116f, 
         4.94975f, 4.30116f, 3.80789f, 3.53553f, 3.53553f, 3.80789f, 4.30116f, 4.94975f
     };
-    static float[][] distanceBetweenSquares = new float[64][64];
+    static float[][][] safetyMultipliers = new float[64][64][13];
     static int[][] translateSquare = new int[64][8];
     static final long[] rankref = {
         0xffL,
@@ -119,7 +119,6 @@ public class ChessProject {
     static long currentZobrist;
     static long[] pieceBoard = new long[12];
     static byte[] mailbox = new byte[64];
-    static long controlledByWhitePawns = 0L, controlledByBlackPawns = 0L;
     static int maxDepth;
     //move ordering heuristics
     static boolean[] killerMoves = new boolean[4096];
@@ -138,6 +137,7 @@ public class ChessProject {
     static long pieceSquares = 0L, whitePieceSquares = 0L, blackPieceSquares = 0L,
     friendlyPieceSquares = 0L, enemyPieceSquares = 0L;
     static long opposingAttackMap = 0L;
+    static float currentEndgamePercent = 0.0f;
     //non-magic bitboards
     static final long[] whitePawnVision = {
         0x200L, 0x500L, 0xa00L, 0x1400L, 0x2800L, 0x5000L, 0xa000L, 0x4000L, 0x20000L, 0x50000L, 0xa0000L, 0x140000L,
@@ -183,35 +183,6 @@ public class ChessProject {
         0x40c0000000000000L
     };
     //magic bitboards
-    static final long[] bishopVisionFull = {
-        0x8040201008040200L, 0x80402010080500L, 0x804020110a00L, 0x8041221400L, 0x182442800L, 0x10204885000L,
-        0x102040810a000L, 0x102040810204000L, 0x4020100804020002L, 0x8040201008050005L, 0x804020110a000aL, 0x804122140014L,
-        0x18244280028L, 0x1020488500050L, 0x102040810a000a0L, 0x204081020400040L, 0x2010080402000204L, 0x4020100805000508L,
-        0x804020110a000a11L, 0x80412214001422L, 0x1824428002844L, 0x102048850005088L, 0x2040810a000a010L, 0x408102040004020L,
-        0x1008040200020408L, 0x2010080500050810L, 0x4020110a000a1120L, 0x8041221400142241L, 0x182442800284482L,
-        0x204885000508804L, 0x40810a000a01008L, 0x810204000402010L, 0x804020002040810L, 0x1008050005081020L,
-        0x20110a000a112040L, 0x4122140014224180L, 0x8244280028448201L, 0x488500050880402L, 0x810a000a0100804L,
-        0x1020400040201008L, 0x402000204081020L, 0x805000508102040L, 0x110a000a11204080L, 0x2214001422418000L,
-        0x4428002844820100L, 0x8850005088040201L, 0x10a000a010080402L, 0x2040004020100804L, 0x200020408102040L,
-        0x500050810204080L, 0xa000a1120408000L, 0x1400142241800000L, 0x2800284482010000L, 0x5000508804020100L,
-        0xa000a01008040201L, 0x4000402010080402L, 0x2040810204080L, 0x5081020408000L, 0xa112040800000L, 0x14224180000000L,
-        0x28448201000000L, 0x50880402010000L, 0xa0100804020100L, 0x40201008040201L
-    };
-    static final long[] rookVisionFull = {
-        0x1010101010101feL, 0x2020202020202fdL, 0x4040404040404fbL, 0x8080808080808f7L, 0x10101010101010efL,
-        0x20202020202020dfL, 0x40404040404040bfL, 0x808080808080807fL, 0x10101010101fe01L, 0x20202020202fd02L,
-        0x40404040404fb04L, 0x80808080808f708L, 0x101010101010ef10L, 0x202020202020df20L, 0x404040404040bf40L,
-        0x8080808080807f80L, 0x101010101fe0101L, 0x202020202fd0202L, 0x404040404fb0404L, 0x808080808f70808L,
-        0x1010101010ef1010L, 0x2020202020df2020L, 0x4040404040bf4040L, 0x80808080807f8080L, 0x1010101fe010101L,
-        0x2020202fd020202L, 0x4040404fb040404L, 0x8080808f7080808L, 0x10101010ef101010L, 0x20202020df202020L,
-        0x40404040bf404040L, 0x808080807f808080L, 0x10101fe01010101L, 0x20202fd02020202L, 0x40404fb04040404L,
-        0x80808f708080808L, 0x101010ef10101010L, 0x202020df20202020L, 0x404040bf40404040L, 0x8080807f80808080L,
-        0x101fe0101010101L, 0x202fd0202020202L, 0x404fb0404040404L, 0x808f70808080808L, 0x1010ef1010101010L,
-        0x2020df2020202020L, 0x4040bf4040404040L, 0x80807f8080808080L, 0x1fe010101010101L, 0x2fd020202020202L,
-        0x4fb040404040404L, 0x8f7080808080808L, 0x10ef101010101010L, 0x20df202020202020L, 0x40bf404040404040L,
-        0x807f808080808080L, 0xfe01010101010101L, 0xfd02020202020202L, 0xfb04040404040404L, 0xf708080808080808L,
-        0xef10101010101010L, 0xdf20202020202020L, 0xbf40404040404040L, 0x7f80808080808080L
-    };
     static final long[] bishopMagics = {
         0x0002020202020200L, 0x0002020202020000L, 0x0004010202000000L, 0x0004040080000000L,
         0x0001104000000000L, 0x0000821040000000L, 0x0000410410400000L, 0x0000104104104000L,
@@ -268,36 +239,19 @@ public class ChessProject {
         53, 54, 54, 54, 54, 54, 54, 53,
         52, 53, 53, 53, 53, 53, 53, 52
     };
-    static int closestEdge(int square) {
-        //1 = 1st rank, 2 = h-file, 3 = 9th rank, 4 = a-file
-        int rank = square / 8;
-        int file = square % 8;
-        int distances1 = rank, distances2 = 7 - file, distances3 = 7 - rank, distances4 = file;
-        int minimum = Math.min(distances1, Math.min(distances2, Math.min(distances3, distances4)));
-        if (minimum == distances1) return 1;
-        if (minimum == distances2) return 2;
-        if (minimum == distances3) return 3;
-        return 4;
-    }
     static long relevantRookMask(int square) {
         long mask = 0L;
         int x = square % 8;
         int y = square / 8;
-
         for (int direction = 0; direction < 4; direction++) {
             int currentX = x;
             int currentY = y;
-
             while (true) {
                 int nextX = currentX + rookDx[direction];
                 int nextY = currentY + rookDy[direction];
                 if (nextX < 0 || nextX >= 8 || nextY < 0 || nextY >= 8) break;
-
                 // The final square on each ray is not relevant to the hash.
-                if (currentX != x || currentY != y) {
-                    mask |= 1L << (currentX + 8 * currentY);
-                }
-
+                if (currentX != x || currentY != y) mask |= 1L << (currentX + 8 * currentY);
                 currentX = nextX;
                 currentY = nextY;
             }
@@ -402,54 +356,14 @@ public class ChessProject {
     }
     static int occupancyIndexRook(int squareid, long occupancy) {
         return (int) (((occupancy & rookRelevant[squareid]) * rookMagics[squareid]) >>> rookShifts[squareid]);
-        /*long mask = rookVisionFull[squareid];
-        occupancy &= mask;           
-        long mk = ~mask << 1;
-    
-        for (int i = 0; i < 6; i++) {
-            long mp = mk ^ (mk << 1);
-            mp = mp ^ (mp << 2);
-            mp = mp ^ (mp << 4);
-            mp = mp ^ (mp << 8);
-            mp = mp ^ (mp << 16);
-            mp = mp ^ (mp << 32);
-    
-            long mv = mp & mask;
-            mask = (mask ^ mv) | (mv >>> (1 << i));
-            long t = occupancy & mv;
-            occupancy = (occupancy ^ t) | (t >>> (1 << i));
-            mk = mk & ~mp;
-        }
-        return (int) occupancy;*/
     }
     static int occupancyIndexBishop(int squareid, long occupancy) {
         return (int) (((occupancy & bishopRelevant[squareid]) * bishopMagics[squareid]) >>> bishopShifts[squareid]);
-        /*long mask = bishopVisionFull[squareid];
-        occupancy &= mask;           
-        long mk = ~mask << 1;
-    
-        for (int i = 0; i < 6; i++) {
-            long mp = mk ^ (mk << 1);
-            mp = mp ^ (mp << 2);
-            mp = mp ^ (mp << 4);
-            mp = mp ^ (mp << 8);
-            mp = mp ^ (mp << 16);
-            mp = mp ^ (mp << 32);
-    
-            long mv = mp & mask;
-            mask = (mask ^ mv) | (mv >>> (1 << i));
-            long t = occupancy & mv;
-            occupancy = (occupancy ^ t) | (t >>> (1 << i));
-            mk = mk & ~mp;
-        }
-        return (int) occupancy;*/
     }
     static long expand(long occupancy, long mask) {
         //Long.compress and Long.expand don't exist on some mobile apps for java
         long m0 = mask;
         long mk = ~mask << 1;
-        Arrays.fill(expandTemplate, 0L);
-
         for (int i = 0; i < 6; i++) {
             long mp = mk ^ (mk << 1);
             mp ^= mp << 2;
@@ -462,7 +376,6 @@ public class ChessProject {
             mask = (mask ^ mv) | (mv >>> (1 << i));
             mk &= ~mp;
         }
-
         for (int i = 5; i >= 0; i--) {
             long mv = expandTemplate[i];
             long t = occupancy << (1 << i);
@@ -595,29 +508,25 @@ public class ChessProject {
     }
     static int currentCount() {
         Arrays.fill(kingSafety, 0);
-        float endgamePercent = percentEndgame();
         int whiteKingSquare = Long.numberOfTrailingZeros(pieceBoard[0]);
         int blackKingSquare = Long.numberOfTrailingZeros(pieceBoard[1]);
         float whiteKingDistance = distanceToCenter[whiteKingSquare];
         float blackKingDistance = distanceToCenter[blackKingSquare];
-        float whiteKingActivity = 2 * (10 - whiteKingDistance * 1.7f) * endgamePercent;
-        float blackKingActivity = -2 * (10 - blackKingDistance * 1.7f) * endgamePercent;
-        float whiteKingSafety = 2 * (10 - whiteKingDistance * 1.7f) * (1 - endgamePercent);
-        float blackKingSafety = -2 * (10 - blackKingDistance * 1.7f) * (1 - endgamePercent);
+        float whiteKingActivity = 2 * (10 - whiteKingDistance * 1.7f) * currentEndgamePercent;
+        float blackKingActivity = -2 * (10 - blackKingDistance * 1.7f) * currentEndgamePercent;
+        float whiteKingSafety = 2 * (10 - whiteKingDistance * 1.7f) * (1 - currentEndgamePercent);
+        float blackKingSafety = -2 * (10 - blackKingDistance * 1.7f) * (1 - currentEndgamePercent);
         long blackPiecesClose = blackPieceSquares & quadrantref[quadrant[whiteKingSquare]-1];
         long whitePiecesClose = whitePieceSquares & quadrantref[quadrant[blackKingSquare]-1];
         //only include super close pieces
         while (blackPiecesClose != 0) {
             int squareid = Long.numberOfTrailingZeros(blackPiecesClose);
             int newPiece = mailbox[squareid];
-            int worth = Math.abs(materialWorth[newPiece]);
-            float dangerFactor = distanceBetweenSquares[whiteKingSquare][squareid]; //higher = less danger, lower = more danger
             long thatPieceVision = getBitboard(squareid, pieceSquares, newPiece);
             while (thatPieceVision != 0) {
                 int squareSeen = Long.numberOfTrailingZeros(thatPieceVision);
                 //factor in how far away squareSeen is to the king and how powerful the seeing piece is
-                dangerFactor *= distanceBetweenSquares[whiteKingSquare][squareSeen];
-                if (dangerFactor != 0) whiteKingSafety -= worth / dangerFactor;
+                whiteKingSafety -= safetyMultipliers[whiteKingSquare][squareSeen][newPiece];
                 thatPieceVision &= (thatPieceVision - 1);
             }
             blackPiecesClose &= (blackPiecesClose - 1);
@@ -626,13 +535,11 @@ public class ChessProject {
             int squareid = Long.numberOfTrailingZeros(whitePiecesClose);
             int newPiece = mailbox[squareid];
             int worth = Math.abs(materialWorth[newPiece]);
-            float dangerFactor = distanceBetweenSquares[blackKingSquare][squareid];
             long thatPieceVision = getBitboard(squareid, pieceSquares, newPiece);
             while (thatPieceVision != 0) {
                 int squareSeen = Long.numberOfTrailingZeros(thatPieceVision);
                 //factor in how far away squareSeen is to the king and how powerful the seeing piece is
-                dangerFactor *= distanceBetweenSquares[blackKingSquare][squareSeen];
-                if (dangerFactor != 0) blackKingSafety += worth / dangerFactor;
+                blackKingSafety += safetyMultipliers[blackKingSquare][squareSeen][newPiece];
                 thatPieceVision &= (thatPieceVision - 1);
             }
             whitePiecesClose &= (whitePiecesClose - 1);
@@ -653,7 +560,7 @@ public class ChessProject {
         int tacticalOutput = outputTactical + ((position[0] == 1) ? 1 : -1) + bishopPairBonus(true);
         int nontacticalOutput = outputNontactical + ((position[0] == 1) ? 1 : -1) + bishopPairBonus(false);
         //material matters more in the endgame
-        float materialModifier = 1 + endgamePercent;
+        float materialModifier = 1 + currentEndgamePercent;
         if ((pieceBoard[2] | pieceBoard[3] | pieceBoard[4] | pieceBoard[5]) == 0) {
             if ((pieceBoard[6] | pieceBoard[7] | pieceBoard[8] | pieceBoard[9]) == 0) {
                 //pawn endgame, any material advantage is practically decisive
@@ -677,32 +584,32 @@ public class ChessProject {
         long blackHelpers = pieceBoard[11] & passedPawnRef[p][5];
         while (whitePassers != 0) {
             int square = Long.numberOfTrailingZeros(whitePassers) + 1;
-            subtotal += 0.5 * getY[square-1] * getY[square-1] * endgamePercent;
+            subtotal += 0.5 * getY[square-1] * getY[square-1] * currentEndgamePercent;
             whitePassers &= (whitePassers - 1);
         }
         while (whiteCandidates != 0) {
             int square = Long.numberOfTrailingZeros(whiteCandidates) + 1;
-            subtotal += 0.3 * getY[square-1] * getY[square-1] * endgamePercent;
+            subtotal += 0.3 * getY[square-1] * getY[square-1] * currentEndgamePercent;
             whiteCandidates &= (whiteCandidates - 1);
         }
         while (whiteHelpers != 0) {
             int square = Long.numberOfTrailingZeros(whiteHelpers) + 1;
-            subtotal += 0.2 * getY[square-1] * getY[square-1] * endgamePercent;
+            subtotal += 0.2 * getY[square-1] * getY[square-1] * currentEndgamePercent;
             whiteHelpers &= (whiteHelpers - 1);
         }
         while (blackPassers != 0) {
             int square = Long.numberOfTrailingZeros(blackPassers) + 1;
-            subtotal -= 0.5 * (9 - getY[square-1]) * (9 - getY[square-1]) * endgamePercent;
+            subtotal -= 0.5 * (9 - getY[square-1]) * (9 - getY[square-1]) * currentEndgamePercent;
             blackPassers &= (blackPassers - 1);
         }
         while (blackCandidates != 0) {
             int square = Long.numberOfTrailingZeros(blackCandidates) + 1;
-            subtotal -= 0.3 * (9 - getY[square-1]) * (9 - getY[square-1]) * endgamePercent;
+            subtotal -= 0.3 * (9 - getY[square-1]) * (9 - getY[square-1]) * currentEndgamePercent;
             blackCandidates &= (blackCandidates - 1);
         }
         while (blackHelpers != 0) {
             int square = Long.numberOfTrailingZeros(blackHelpers) + 1;
-            subtotal -= 0.2 * (9 - getY[square-1]) * (9 - getY[square-1]) * endgamePercent;
+            subtotal -= 0.2 * (9 - getY[square-1]) * (9 - getY[square-1]) * currentEndgamePercent;
             blackHelpers &= (blackHelpers - 1);
         }
         /* Pawn structure considerations:
@@ -839,7 +746,6 @@ public class ChessProject {
         if ((pieceVision & (1L << 36)) != 0 && piece != 1 && piece != 2)
         centralControl[square-1] = centralControl[square-1] + modifier;
         material[square-1] = materialWorth[piece];
-        float endgame;
         int addition;
         switch (piece) {
             case 3:
@@ -895,9 +801,8 @@ public class ChessProject {
                 }
                 break;
             case 11:
-                endgame = percentEndgame();
                 addition = getY[square-1] * getY[square-1];
-                if (endgame > 0.9) {
+                if (currentEndgamePercent > 0.9) {
                     //outside passed pawns are super valuable in the endgame
                     switch (getX[square-1]) {
                         case 3:
@@ -930,9 +835,8 @@ public class ChessProject {
                 }
                 break;
             case 12:
-                endgame = percentEndgame();
                 addition = -1 * (9 - getY[square-1]) * (9 - getY[square-1]);
-                if (endgame > 0.9) {
+                if (currentEndgamePercent > 0.9) {
                     //outside passed pawns are super valuable in the endgame
                     switch (getX[square-1]) {
                         case 3:
@@ -1095,8 +999,7 @@ public class ChessProject {
         System.out.println(outpostsCount);
         System.out.print("Number of really active pieces: ");
         System.out.println(activePieces());
-        System.out.print("Endgame multiplier: ");
-        System.out.println(percentEndgame());
+        System.out.printf("Endgame multiplier: %f\n", currentEndgamePercent);
         System.out.print("Static evaluation: ");
         System.out.println(currentCount());
     }
@@ -1478,7 +1381,10 @@ public class ChessProject {
         worthUpdatingDiagonal |= getBitboard(end - 1, pieceSquares, 7);
         updateEvaluation(worthUpdatingHorizontal & (pieceBoard[2] | pieceBoard[3] | pieceBoard[4] | pieceBoard[5]));
         updateEvaluation(worthUpdatingDiagonal & (pieceBoard[2] | pieceBoard[3] | pieceBoard[6] | pieceBoard[7]));
-        if (tacticalMove) updateEvaluation(pieceBoard[10] | pieceBoard[11]);
+        if (tacticalMove) {
+            updateEvaluation(pieceBoard[10] | pieceBoard[11]);
+            updateEndgamePercent();
+        }
     }
     static void undoMove(int move, int movedPiece, int captured, boolean wcsBefore, boolean wclBefore,
     boolean bcsBefore, boolean bclBefore, int enPassantSquareBefore, int halfmoveBefore, long zobristBefore) {
@@ -1574,6 +1480,7 @@ public class ChessProject {
         enemyPieceSquares = occupiedSquares(position[0] == 0);
         pieceSquares = whitePieceSquares | blackPieceSquares;
         currentZobrist = zobristBefore;
+        if (tacticalMove) updateEndgamePercent();
     }
     static long legalMoves(int square, long checkingPieces) {
         int piece = mailbox[square-1];
@@ -1667,12 +1574,12 @@ public class ChessProject {
         int piece = mailbox[start-1];
         boolean pieceColor = color(piece);
         int modifier = (pieceColor) ? 1 : -1;
-        float pieceModifier = 1.0f; //helps prioritize certain pieces over others
+        int pieceModifier = 10; //helps prioritize certain pieces over others
         switch (piece) {
-            case 1: case 2: pieceModifier = 0.7f; break;
-            case 3: case 4: pieceModifier = 0.8f; break;
-            case 7: case 8: case 9: case 10: pieceModifier = 1.2f; break;
-            case 11: case 12: pieceModifier = 0.9f; break;
+            case 1: case 2: pieceModifier = 7; break;
+            case 3: case 4: pieceModifier = 8; break;
+            case 7: case 8: case 9: case 10: pieceModifier = 12; break;
+            case 11: case 12: pieceModifier = 9; break;
         }
         int captured = mailbox[end-1];
         boolean capture = captured != 0 || ((piece == 11 || piece == 12) && end == position[5]);
@@ -1716,7 +1623,7 @@ public class ChessProject {
             if (getY[end-1] == ((pieceColor) ? 7 : 2)) cumulative += 25;
             if (getY[end-1] == ((pieceColor) ? 8 : 1) || getY[end-1] == ((pieceColor) ? 6 : 3)) cumulative += 10;
         }
-        return Math.round(cumulative * pieceModifier);
+        return cumulative * pieceModifier;
     }
     static int generateTacticalMoves() {
         long squares = friendlyPieceSquares;
@@ -1746,10 +1653,7 @@ public class ChessProject {
             long allMoves = legalMoves(square+1, check);
             while (allMoves != 0) {
                 int candidate = compress(square+1, Long.numberOfTrailingZeros(allMoves)+1);
-                if (isTacticalMove(candidate)) {
-
-                    tacticalMoves[quantity++] = candidate;
-                }
+                if (isTacticalMove(candidate)) tacticalMoves[quantity++] = candidate;
                 allMoves &= (allMoves - 1);
             }
             squares &= (squares - 1);
@@ -1802,8 +1706,19 @@ public class ChessProject {
             int score = calculateScore(legalMoveList[j]);
             movesWithScores[j] = (((long) (~score)) << 32) | (legalMoveList[j] & 0xffffffffL);
         }
-        //Insertion sorting is NOT FASTER, I tried
-        Arrays.sort(movesWithScores, 0, quantity);
+        //Insertion sort is only faster for small lists
+        if (quantity > 5) Arrays.sort(movesWithScores, 0, quantity);
+        else {
+            for (int i = 1; i < quantity; i++) {
+                long value = movesWithScores[i];
+                int j = i;
+                while (j > 0 && movesWithScores[j-1] > value) {
+                    movesWithScores[j] = movesWithScores[j-1];
+                    j--;
+                }
+                movesWithScores[j] = value;
+            }
+        }
         for (int j = 0; j < quantity; j++) legalMoveList[j] = (int) movesWithScores[j];
     }
     static void sortTacticalMoves(int quantity) {
@@ -1819,7 +1734,18 @@ public class ChessProject {
             materialGain += 180;
             tacticalMovesWithScores[i] = (((long) (~materialGain)) << 32) | (move & 0xffffffffL);
         }
-        Arrays.sort(tacticalMovesWithScores, 0, quantity);
+        if (quantity > 5) Arrays.sort(tacticalMovesWithScores, 0, quantity);
+        else {
+            for (int i = 1; i < quantity; i++) {
+                long value = tacticalMovesWithScores[i];
+                int j = i;
+                while (j > 0 && tacticalMovesWithScores[j-1] > value) {
+                    tacticalMovesWithScores[j] = tacticalMovesWithScores[j-1];
+                    j--;
+                }
+                tacticalMovesWithScores[j] = value;
+            }
+        }
         for (int i = 0; i < quantity; i++) tacticalMoves[i] = (int) tacticalMovesWithScores[i];
     }
     static boolean isTacticalMove(int move) {
@@ -1842,12 +1768,12 @@ public class ChessProject {
         return (pieceBoard[2] | pieceBoard[3] | pieceBoard[4] | pieceBoard[5]
         | pieceBoard[6] | pieceBoard[7] | pieceBoard[8] | pieceBoard[9]) == 0;
     }
-    static float percentEndgame() {
-        int endgameScore = 0; //the higher, the less of an endgame it is, above 1000 it's a middlegame
+    static void updateEndgamePercent() {
+        int endgameScore = 0;
         endgameScore += Long.bitCount(pieceBoard[2] | pieceBoard[3]) * 400; //queens
         endgameScore += Long.bitCount(pieceBoard[4] | pieceBoard[5]) * 200; //rooks
         endgameScore += Long.bitCount(pieceBoard[6] | pieceBoard[7] | pieceBoard[8] | pieceBoard[9]) * 50; //bishops and knights
-        return 1.0f - Math.min(1000.0f, endgameScore) / 1000.0f;
+        currentEndgamePercent = 1.0f - Math.min(1000.0f, endgameScore) / 1000.0f;
     }
     static int simpleCheckmate() {
         /*
@@ -2115,7 +2041,9 @@ public class ChessProject {
                 int y1 = getY[i];
                 int x2 = getX[j];
                 int y2 = getY[j];
-                distanceBetweenSquares[i][j] = (float) Math.hypot(x2 - x1, y2 - y1);
+                float hypotenuse = (float) Math.hypot(x2 - x1, y2 - y1);
+                for (int k = 0; k < 13; k++)
+                safetyMultipliers[i][j][k] = (i == j || hypotenuse > 3) ? 0.0f : Math.abs(materialWorth[k]) * 0.1f / hypotenuse;
             }
             translateSquare[i][0] = translate(i+1, 1, 0);
             translateSquare[i][1] = translate(i+1, 1, 1);
@@ -2142,8 +2070,8 @@ public class ChessProject {
         }
         long whiteMask, blackMask;
         for (int i = 0; i < 65536; i++) {
-            whiteMask = (long) (i << 8);
-            blackMask = (long) (i << 40);
+            whiteMask = ((long) (i)) << 8;
+            blackMask = ((long) (i)) << 40;
             whiteHoleRef[i] = getWhiteHoles(whiteMask);
             blackHoleRef[i] = getBlackHoles(blackMask);
         }
@@ -2307,6 +2235,7 @@ public class ChessProject {
         enemyPieceSquares = occupiedSquares(position[0] == 0);
         pieceSquares = whitePieceSquares | blackPieceSquares;
         updateEvaluation(pieceSquares);
+        updateEndgamePercent();
         Arrays.fill(absolutePinRestrictions, -1L);
         System.out.print("Show stats? ");
         if (scanner.nextBoolean()) {
@@ -2330,7 +2259,7 @@ public class ChessProject {
                 System.out.printf("Running at depth: %d\n", j);
                 System.out.println("Calculating...");
                 long start = System.nanoTime();
-                nodes = 0;
+                nodes = 0L;
                 lastCompleted = evalDepth(j, -8192, 8191, lastCompleted);
                 float timeTaken = (System.nanoTime() - start) / 1000000000.0f;
                 int raw = (int)(lastCompleted >> 32);
