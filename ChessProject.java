@@ -26,48 +26,29 @@ public class ChessProject {
     static long[] absolutePinRestrictions = new long[64];
     static boolean[] whitePawnFiles = new boolean[8];
     static boolean[] blackPawnFiles = new boolean[8];
-    //bitboards
-    static long[][] bishopAttacks = new long[64][];
-    static long[][] rookAttacks = new long[64][];
-    //position data
-    static int[] position = new int[7];
-    static long currentZobrist;
-    static long[] pieceBoard = new long[12];
-    static byte[] mailbox = new byte[64];
-    static long controlledByWhitePawns = 0L, controlledByBlackPawns = 0L;
-    static int maxDepth;
-    //move ordering heuristics
-    static boolean[] killerMoves = new boolean[4096];
-    static int[] history = new int[4096];
-    static int historyStored = 0;
-    //transposition table
-    static boolean[] transpositionOccupied = new boolean[length];
-    static long[] zobristStorage = new long[length];
-    static int[] dataStorage = new int[length];
-    //metrics
-    static int[] pieceActivity = new int[64], material = new int[64], centralControl = new int[64],
-    kingSafety = new int[64], space = new int[64], rooksSeventh = new int[64], outposts = new int[64];
-    //misc.
-    static long pieceSquares = 0L, whitePieceSquares = 0L, blackPieceSquares = 0L,
-    friendlyPieceSquares = 0L, enemyPieceSquares = 0L;
-    static long opposingAttackMap = 0L;
-    static long[] whiteHoleRef = new long[65536];
-    static long[] blackHoleRef = new long[65536];
-    static long[] expandTemplate = new long[6];
-    static final int[] bishopDx = {1, 1, -1, -1};
-    static final int[] bishopDy = {-1, 1, 1, -1};
-    static final int[] rookDx = {1, 0, -1, 0};
-    static final int[] rookDy = {0, 1, 0, -1};
-    static final byte[] knightBonus = {
-        -12, -10, -8,  -8, -8, -8, -10, -12,
-        -10, -10, -8,  -5, -5, -8, -10, -10,
-        -5,   0,   5,   5,  5,  5,  0,  -5,
-        -2,   0,   5,   5,  5,  5,  0,  -2,
-        0,    2,   8,  10, 10, 10,  2,   0,
-        -5,   0,   5,   8,  8,  5,  0,  -5,
-        -8,  -8,  -5,  -5, -5, -5, -8,  -8,
-        -12, -5,  -5,  -5, -5, -5, -5,  -12 
+    //references
+    static final byte[] getX = {
+        1, 2, 3, 4, 5, 6, 7, 8,
+        1, 2, 3, 4, 5, 6, 7, 8,
+        1, 2, 3, 4, 5, 6, 7, 8,
+        1, 2, 3, 4, 5, 6, 7, 8,
+        1, 2, 3, 4, 5, 6, 7, 8,
+        1, 2, 3, 4, 5, 6, 7, 8,
+        1, 2, 3, 4, 5, 6, 7, 8,
+        1, 2, 3, 4, 5, 6, 7, 8
     };
+    static final byte[] getY = {
+        1, 1, 1, 1, 1, 1, 1, 1,
+        2, 2, 2, 2, 2, 2, 2, 2,
+        3, 3, 3, 3, 3, 3, 3, 3,
+        4, 4, 4, 4, 4, 4, 4, 4,
+        5, 5, 5, 5, 5, 5, 5, 5,
+        6, 6, 6, 6, 6, 6, 6, 6,
+        7, 7, 7, 7, 7, 7, 7, 7,
+        8, 8, 8, 8, 8, 8, 8, 8
+    };
+    static final byte[] materialWorth = {0, 0, 0, 90, -90, 50, -50, 30, -30, 30, -30, 10, -10};
+    static final long[][] passedPawnRef = new long[65536][6];
     static final byte[] quadrant = {
         3, 3, 3, 3, 4, 4, 4, 4,
         3, 3, 3, 3, 4, 4, 4, 4,
@@ -111,6 +92,50 @@ public class ChessProject {
         0x40404040404000L,
         0x80808080808000L
     };
+    static final byte[] knightBonus = {
+        -12, -10, -8,  -8, -8, -8, -10, -12,
+        -10, -10, -8,  -5, -5, -8, -10, -10,
+        -5,   0,   5,   5,  5,  5,  0,  -5,
+        -2,   0,   5,   5,  5,  5,  0,  -2,
+        0,    2,   8,  10, 10, 10,  2,   0,
+        -5,   0,   5,   8,  8,  5,  0,  -5,
+        -8,  -8,  -5,  -5, -5, -5, -8,  -8,
+        -12, -5,  -5,  -5, -5, -5, -5,  -12 
+    };
+    static long[] whiteHoleRef = new long[65536];
+    static long[] blackHoleRef = new long[65536];
+    static long[] expandTemplate = new long[6];
+    static final int[] bishopDx = {1, 1, -1, -1};
+    static final int[] bishopDy = {-1, 1, 1, -1};
+    static final int[] rookDx = {1, 0, -1, 0};
+    static final int[] rookDy = {0, 1, 0, -1};
+    //bitboards
+    static long[][] bishopAttacks = new long[64][];
+    static long[][] rookAttacks = new long[64][];
+    //position data
+    static int[] position = new int[7];
+    static long currentZobrist;
+    static long[] pieceBoard = new long[12];
+    static byte[] mailbox = new byte[64];
+    static long controlledByWhitePawns = 0L, controlledByBlackPawns = 0L;
+    static int maxDepth;
+    //move ordering heuristics
+    static boolean[] killerMoves = new boolean[4096];
+    static int[] history = new int[4096];
+    static int historyStored = 0;
+    //transposition table
+    static boolean[] transpositionOccupied = new boolean[length];
+    static long[] zobristStorage = new long[length];
+    static int[] dataStorage = new int[length];
+    //metrics
+    static int[] pieceActivity = new int[64], material = new int[64], centralControl = new int[64],
+    kingSafety = new int[64], space = new int[64], rooksSeventh = new int[64], outposts = new int[64];
+    static int[][][] undoStack = new int[100][7][64];
+    static int undoDeep = 0;
+    //misc.
+    static long pieceSquares = 0L, whitePieceSquares = 0L, blackPieceSquares = 0L,
+    friendlyPieceSquares = 0L, enemyPieceSquares = 0L;
+    static long opposingAttackMap = 0L;
     //non-magic bitboards
     static final long[] whitePawnVision = {
         0x200L, 0x500L, 0xa00L, 0x1400L, 0x2800L, 0x5000L, 0xa000L, 0x4000L, 0x20000L, 0x50000L, 0xa0000L, 0x140000L,
@@ -226,32 +251,32 @@ public class ChessProject {
         return output;
     }
     static long buildCheckRay(int checkOrigin, int piece) {
-        int king = Long.numberOfTrailingZeros(pieceBoard[1 - position[0]]) + 1;
+        int king = Long.numberOfTrailingZeros(pieceBoard[1 - position[0]]);
         int deltaX = 0, deltaY = 0;
         switch (piece) {
             case 3: case 4:
-                if (getX(king) == getX(checkOrigin) || getY(king) == getY(checkOrigin))
+                if (getX[king] == getX[checkOrigin-1] || getY[king] == getY[checkOrigin-1])
                 return buildCheckRay(checkOrigin, piece + 2); //rook
                 else return buildCheckRay(checkOrigin, piece + 4); //bishop
             case 5: case 6:
-                if (getX(king) == getX(checkOrigin)) {
-                    if (getY(king) > getY(checkOrigin)) deltaY = -1;
-                    else if (getY(king) < getY(checkOrigin)) deltaY = 1;
+                if (getX[king] == getX[checkOrigin-1]) {
+                    if (getY[king] > getY[checkOrigin-1]) deltaY = -1;
+                    else if (getY[king] < getY[checkOrigin-1]) deltaY = 1;
                     else throw new IllegalArgumentException("that wasn't supposed to happen");
-                } else if (getY(king) == getY(checkOrigin)) {
-                    if (getX(king) > getX(checkOrigin)) deltaX = -1;
-                    else if (getX(king) < getX(checkOrigin)) deltaX = 1;
+                } else if (getY[king] == getY[checkOrigin-1]) {
+                    if (getX[king] > getX[checkOrigin-1]) deltaX = -1;
+                    else if (getX[king] < getX[checkOrigin-1]) deltaX = 1;
                     else throw new IllegalArgumentException("that wasn't supposed to happen");
                 } else throw new IllegalArgumentException("that wasn't supposed to happen");
                 break;
             case 7: case 8:
-                if (getX(king) > getX(checkOrigin)) {
-                    if (getY(king) > getY(checkOrigin)) {deltaX = -1; deltaY = -1;}
-                    else if (getY(king) < getY(checkOrigin)) {deltaX = -1; deltaY = 1;}
+                if (getX[king] > getX[checkOrigin-1]) {
+                    if (getY[king] > getY[checkOrigin-1]) {deltaX = -1; deltaY = -1;}
+                    else if (getY[king] < getY[checkOrigin-1]) {deltaX = -1; deltaY = 1;}
                     else throw new IllegalArgumentException("that wasn't supposed to happen");
-                } else if (getX(king) < getX(checkOrigin)) {
-                    if (getY(king) > getY(checkOrigin)) {deltaX = 1; deltaY = -1;}
-                    else if (getY(king) < getY(checkOrigin)) {deltaX = 1; deltaY = 1;}
+                } else if (getX[king] < getX[checkOrigin-1]) {
+                    if (getY[king] > getY[checkOrigin-1]) {deltaX = 1; deltaY = -1;}
+                    else if (getY[king] < getY[checkOrigin-1]) {deltaX = 1; deltaY = 1;}
                     else throw new IllegalArgumentException("that wasn't supposed to happen");
                 } else throw new IllegalArgumentException("that wasn't supposed to happen");
                 break;
@@ -259,7 +284,7 @@ public class ChessProject {
             default: break;
         }
         long output = 0L;
-        int square = king;
+        int square = king + 1;
         while (square != checkOrigin) {
             square += 8 * deltaY + deltaX;
             output |= (1L << (square-1));
@@ -357,17 +382,11 @@ public class ChessProject {
         }
         return output;
     }
-    static int getX(int square) {
-        return (square - 1) % 8 + 1;
-    }
-    static int getY(int square) {
-        return (square - 1) / 8 + 1;
-    }
     static int translate(int square, int x, int y) {
-        if (getX(square) + x > 8 || getX(square) + x < 1) {
+        if (getX[square-1] + x > 8 || getX[square-1] + x < 1) {
             return 0;
         }
-        if (getY(square) + y > 8 || getY(square) + y < 1) {
+        if (getY[square-1] + y > 8 || getY[square-1] + y < 1) {
             return 0;
         }
         return square + x + 8 * y;
@@ -403,19 +422,6 @@ public class ChessProject {
             case 'n': return 10;
             case 'P': return 11;
             case 'p': return 12;
-            default: return 0;
-        }
-    }
-    static int materialWorth(int piece) {
-        switch (piece) {
-            case 3: return 90;
-            case 4: return -90;
-            case 5: return 50;
-            case 6: return -50;
-            case 7: case 9: return 30;
-            case 8: case 10: return -30;
-            case 11: return 10;
-            case 12: return -10;
             default: return 0;
         }
     }
@@ -493,7 +499,7 @@ public class ChessProject {
         while (blackPiecesClose != 0) {
             int squareid = Long.numberOfTrailingZeros(blackPiecesClose);
             int newPiece = mailbox[squareid];
-            int worth = Math.abs(materialWorth(newPiece));
+            int worth = Math.abs(materialWorth[newPiece]);
             float dangerFactor = distanceBetweenSquares[whiteKingSquare][squareid]; //higher = less danger, lower = more danger
             long thatPieceVision = getBitboard(squareid, pieceSquares, newPiece);
             while (thatPieceVision != 0) {
@@ -508,7 +514,7 @@ public class ChessProject {
         while (whitePiecesClose != 0) {
             int squareid = Long.numberOfTrailingZeros(whitePiecesClose);
             int newPiece = mailbox[squareid];
-            int worth = Math.abs(materialWorth(newPiece));
+            int worth = Math.abs(materialWorth[newPiece]);
             float dangerFactor = distanceBetweenSquares[blackKingSquare][squareid];
             long thatPieceVision = getBitboard(squareid, pieceSquares, newPiece);
             while (thatPieceVision != 0) {
@@ -551,40 +557,41 @@ public class ChessProject {
             whitePawnFiles[i] = (pieceBoard[10] & fileref[i]) != 0;
             blackPawnFiles[i] = (pieceBoard[11] & fileref[i]) != 0;
         }
-        long whitePassers = passedPawns(1);
-        long whiteCandidates = passedPawns(2);
-        long whiteHelpers = passedPawns(3);
-        long blackPassers = passedPawns(4);
-        long blackCandidates = passedPawns(5);
-        long blackHelpers = passedPawns(6);
+        int p = getPawnBits();
+        long whitePassers = pieceBoard[10] & passedPawnRef[p][0];
+        long blackPassers = pieceBoard[11] & passedPawnRef[p][1];
+        long whiteCandidates = pieceBoard[10] & passedPawnRef[p][2];
+        long blackCandidates = pieceBoard[11] & passedPawnRef[p][3];
+        long whiteHelpers = pieceBoard[10] & passedPawnRef[p][4];
+        long blackHelpers = pieceBoard[11] & passedPawnRef[p][5];
         while (whitePassers != 0) {
             int square = Long.numberOfTrailingZeros(whitePassers) + 1;
-            subtotal += 0.5 * getY(square) * getY(square) * endgamePercent;
+            subtotal += 0.5 * getY[square-1] * getY[square-1] * endgamePercent;
             whitePassers &= (whitePassers - 1);
         }
         while (whiteCandidates != 0) {
             int square = Long.numberOfTrailingZeros(whiteCandidates) + 1;
-            subtotal += 0.3 * getY(square) * getY(square) * endgamePercent;
+            subtotal += 0.3 * getY[square-1] * getY[square-1] * endgamePercent;
             whiteCandidates &= (whiteCandidates - 1);
         }
         while (whiteHelpers != 0) {
             int square = Long.numberOfTrailingZeros(whiteHelpers) + 1;
-            subtotal += 0.2 * getY(square) * getY(square) * endgamePercent;
+            subtotal += 0.2 * getY[square-1] * getY[square-1] * endgamePercent;
             whiteHelpers &= (whiteHelpers - 1);
         }
         while (blackPassers != 0) {
             int square = Long.numberOfTrailingZeros(blackPassers) + 1;
-            subtotal -= 0.5 * (9 - getY(square)) * (9 - getY(square)) * endgamePercent;
+            subtotal -= 0.5 * (9 - getY[square-1]) * (9 - getY[square-1]) * endgamePercent;
             blackPassers &= (blackPassers - 1);
         }
         while (blackCandidates != 0) {
             int square = Long.numberOfTrailingZeros(blackCandidates) + 1;
-            subtotal -= 0.3 * (9 - getY(square)) * (9 - getY(square)) * endgamePercent;
+            subtotal -= 0.3 * (9 - getY[square-1]) * (9 - getY[square-1]) * endgamePercent;
             blackCandidates &= (blackCandidates - 1);
         }
         while (blackHelpers != 0) {
             int square = Long.numberOfTrailingZeros(blackHelpers) + 1;
-            subtotal -= 0.2 * (9 - getY(square)) * (9 - getY(square)) * endgamePercent;
+            subtotal -= 0.2 * (9 - getY[square-1]) * (9 - getY[square-1]) * endgamePercent;
             blackHelpers &= (blackHelpers - 1);
         }
         /* Pawn structure considerations:
@@ -605,7 +612,7 @@ public class ChessProject {
         long blackPawnsToConsider = pieceBoard[11] & 0x3c3c3c3c0000L;
         while (whitePawnsToConsider != 0) {
             int square = Long.numberOfTrailingZeros(whitePawnsToConsider) + 1;
-            int file = getX(square);
+            int file = getX[square-1];
             //will NEVER throw array index out of bounds exception because only central files are considered
             if ((pieceBoard[10] & fileref[file]) == 0 && (pieceBoard[10] & fileref[file-2]) == 0) {
                 if ((pieceBoard[9] & (1L << (square + 7))) == 0) subtotal -= 5;
@@ -615,7 +622,7 @@ public class ChessProject {
         }
         while (blackPawnsToConsider != 0) {
             int square = Long.numberOfTrailingZeros(blackPawnsToConsider) + 1;
-            int file = getX(square);
+            int file = getX[square-1];
             if ((pieceBoard[11] & fileref[file]) == 0 && (pieceBoard[11] & fileref[file-2]) == 0) {
                 if ((pieceBoard[8] & (1L << (square - 9))) == 0) subtotal += 5;
                 else subtotal += 2;
@@ -642,6 +649,14 @@ public class ChessProject {
             blackPieces &= (blackPieces-1);
         }
         return reallyActive;
+    }
+    static int getPawnBits() {
+        int output = 0;
+        for (int i = 0; i < 8; i++) {
+            if (whitePawnFiles[i]) output |= (1 << i);
+            if (blackPawnFiles[i]) output |= (1 << (i + 8));
+        }
+        return output;
     }
     static long getWhiteHoles(long whitePawns) {
         //en passant doesn't affect holes
@@ -700,8 +715,8 @@ public class ChessProject {
         int piece = mailbox[square-1];
         if (piece == 0) return;
         int modifier = (piece % 2 == 1) ? 1 : -1;
-        int x = getX(square);
-        int y = getY(square);
+        int x = getX[square-1];
+        int y = getY[square-1];
         long controlledByEnemyPawns = (piece % 2 == 1) ? getCompositeBitboard(pieceBoard[11], 0L) : getCompositeBitboard(pieceBoard[10], 0L);
         long pieceVision = getBitboard(square-1, pieceSquares, piece);
         if ((pieceVision & (1L << 27)) != 0 && piece != 1 && piece != 2)
@@ -712,7 +727,7 @@ public class ChessProject {
         centralControl[square-1] = centralControl[square-1] + modifier;
         if ((pieceVision & (1L << 36)) != 0 && piece != 1 && piece != 2)
         centralControl[square-1] = centralControl[square-1] + modifier;
-        material[square-1] = materialWorth(piece);
+        material[square-1] = materialWorth[piece];
         float endgame;
         int addition;
         switch (piece) {
@@ -722,13 +737,13 @@ public class ChessProject {
                 break;
             case 5:
                 pieceActivity[square-1] = modifier * Long.bitCount(pieceVision & (~controlledByEnemyPawns));
-                if (getY(square) == 7) rooksSeventh[square-1] = 15;
-                if (getY(square) == 6 || getY(square) == 8) rooksSeventh[square-1] = 5;
+                if (getY[square-1] == 7) rooksSeventh[square-1] = 15;
+                if (getY[square-1] == 6 || getY[square-1] == 8) rooksSeventh[square-1] = 5;
                 break;
             case 6:
                 pieceActivity[square-1] = modifier * Long.bitCount(pieceVision & (~controlledByEnemyPawns));
-                if (getY(square) == 2) rooksSeventh[square-1] = -15;
-                if (getY(square) == 3 || getY(square) == 1) rooksSeventh[square-1] = -5;
+                if (getY[square-1] == 2) rooksSeventh[square-1] = -15;
+                if (getY[square-1] == 3 || getY[square-1] == 1) rooksSeventh[square-1] = -5;
                 break;
             case 7:
                 pieceActivity[square-1] = modifier * Long.bitCount(pieceVision & (~controlledByEnemyPawns));
@@ -736,7 +751,7 @@ public class ChessProject {
                 & blackHoleRef[(int)((pieceBoard[11] & 0xffff0000000000L) >>> 40)]) != 0) {
                     if (piecePresent(11, translateSquare[square-1][7])
                     || piecePresent(11, translateSquare[square-1][5]))
-                    outposts[square-1] = (getX(square) >= 3 && getX(square) <= 6) ? 4 : 2;
+                    outposts[square-1] = (getX[square-1] >= 3 && getX[square-1] <= 6) ? 4 : 2;
                 }
                 break;
             case 8:
@@ -745,7 +760,7 @@ public class ChessProject {
                 & whiteHoleRef[(int)((pieceBoard[10] & 0xffff00L) >>> 8)]) != 0) {
                     if (piecePresent(12, translateSquare[square-1][1])
                     || piecePresent(12, translateSquare[square-1][3]))
-                    outposts[square-1] = (getX(square) >= 3 && getX(square) <= 6) ? -4 : -2;
+                    outposts[square-1] = (getX[square-1] >= 3 && getX[square-1] <= 6) ? -4 : -2;
                 }
                 break;
             case 9:
@@ -753,27 +768,27 @@ public class ChessProject {
                 if (((1L << (square - 1)) & blackHoleRef[(int)((pieceBoard[11] & 0xffff0000000000L) >>> 40)]) != 0) {
                     if (piecePresent(11, translateSquare[square-1][7])
                     || piecePresent(11, translateSquare[square-1][5]))
-                    outposts[square-1] = (getX(square) >= 3 && getX(square) <= 6) ? 10 : 5;
-                    else outposts[square-1] = (getX(square) >= 3 && getX(square) <= 6) ? 5 : 3;
+                    outposts[square-1] = (getX[square-1] >= 3 && getX[square-1] <= 6) ? 10 : 5;
+                    else outposts[square-1] = (getX[square-1] >= 3 && getX[square-1] <= 6) ? 5 : 3;
                 }
                 break;
             case 10:
-                int equivalentY = 9 - getY(square);
-                int equivalent = getX(square) + 8 * (equivalentY - 1);
+                int equivalentY = 9 - getY[square-1];
+                int equivalent = getX[square-1] + 8 * (equivalentY - 1);
                 pieceActivity[square-1] = modifier * knightBonus[equivalent-1];
                 if (((1L << (square - 1)) & whiteHoleRef[(int)((pieceBoard[10] & 0xffff00L) >>> 8)]) != 0) {
                     if (piecePresent(12, translateSquare[square-1][1])
                     || piecePresent(12, translateSquare[square-1][3]))
-                    outposts[square-1] = (getX(square) >= 3 && getX(square) <= 6) ? -10 : -5;
-                    else outposts[square-1] = (getX(square) >= 3 && getX(square) <= 6) ? -5 : -3;
+                    outposts[square-1] = (getX[square-1] >= 3 && getX[square-1] <= 6) ? -10 : -5;
+                    else outposts[square-1] = (getX[square-1] >= 3 && getX[square-1] <= 6) ? -5 : -3;
                 }
                 break;
             case 11:
                 endgame = percentEndgame();
-                addition = getY(square) * getY(square);
+                addition = getY[square-1] * getY[square-1];
                 if (endgame > 0.9) {
                     //outside passed pawns are super valuable in the endgame
-                    switch (getX(square)) {
+                    switch (getX[square-1]) {
                         case 3:
                         case 6:
                             space[square-1] = Math.round(addition / 12.0f);
@@ -788,7 +803,7 @@ public class ChessProject {
                     }
                 } else {
                     //central space is more valuable in the middlegame
-                    switch (getX(square)) {
+                    switch (getX[square-1]) {
                         case 3:
                         case 6:
                             space[square-1] = Math.round(addition / 4.0f);
@@ -805,10 +820,10 @@ public class ChessProject {
                 break;
             case 12:
                 endgame = percentEndgame();
-                addition = -1 * (9 - getY(square)) * (9 - getY(square));
+                addition = -1 * (9 - getY[square-1]) * (9 - getY[square-1]);
                 if (endgame > 0.9) {
                     //outside passed pawns are super valuable in the endgame
-                    switch (getX(square)) {
+                    switch (getX[square-1]) {
                         case 3:
                         case 6:
                             space[square-1] = Math.round(addition / 12.0f);
@@ -823,7 +838,7 @@ public class ChessProject {
                     }
                 } else {
                     //central space is more valuable in the middlegame
-                    switch (getX(square)) {
+                    switch (getX[square-1]) {
                         case 3:
                         case 6:
                             space[square-1] = Math.round(addition / 4.0f);
@@ -874,8 +889,8 @@ public class ChessProject {
         }
         int currentX, currentY, currentSquare, sizeX = 1, sizeY = 1;
         long currentBit;
-        int kingX = getX(enemyKing+1)-1;
-        int kingY = getY(enemyKing+1)-1;
+        int kingX = getX[enemyKing]-1;
+        int kingY = getY[enemyKing]-1;
         for (int i = 0; i < 4; i++) {
             currentX = kingX;
             currentY = kingY;
@@ -931,10 +946,10 @@ public class ChessProject {
         for (int i = 0; i < quantity; i++) {
             int start = extractStart(legalMoveList[i]);
             int end = extractEnd(legalMoveList[i]);
-            int x1 = getX(start);
-            int y1 = getY(start);
-            int x2 = getX(end);
-            int y2 = getY(end);
+            int x1 = getX[start-1];
+            int y1 = getY[start-1];
+            int x2 = getX[end-1];
+            int y2 = getY[end-1];
             System.out.printf("%c%d%c%d", ((char)(x1 + 96)), y1, ((char)(x2 + 96)), y2);
             System.out.print(", ");
         }
@@ -944,10 +959,10 @@ public class ChessProject {
         for (int i = 0; i < quantity; i++) {
             int start = extractStart(legalMoveList[i]);
             int end = extractEnd(legalMoveList[i]);
-            int x1 = getX(start);
-            int y1 = getY(start);
-            int x2 = getX(end);
-            int y2 = getY(end);
+            int x1 = getX[start-1];
+            int y1 = getY[start-1];
+            int x2 = getX[end-1];
+            int y2 = getY[end-1];
             System.out.printf("%c%d%c%d", ((char)(x1 + 96)), y1, ((char)(x2 + 96)), y2);
             System.out.print(", ");
         }
@@ -1065,6 +1080,14 @@ public class ChessProject {
         return output;
     }
     static void makeMove(int move) {
+        System.arraycopy(pieceActivity, 0, undoStack[undoDeep][0], 0, 64);
+        System.arraycopy(material, 0, undoStack[undoDeep][1], 0, 64);
+        System.arraycopy(centralControl, 0, undoStack[undoDeep][2], 0, 64);
+        System.arraycopy(kingSafety, 0, undoStack[undoDeep][3], 0, 64);
+        System.arraycopy(space, 0, undoStack[undoDeep][4], 0, 64);
+        System.arraycopy(rooksSeventh, 0, undoStack[undoDeep][5], 0, 64);
+        System.arraycopy(outposts, 0, undoStack[undoDeep][6], 0, 64);
+        undoDeep++;
         int start = extractStart(move);
         int end = extractEnd(move);
         int piece = mailbox[start-1];
@@ -1261,8 +1284,8 @@ public class ChessProject {
         long worthUpdatingDiagonal = 0L;
         if (pawnStructureChanged) {
             long criticalSquares = 0L;
-            int startX = getX(start);
-            int endX = getX(end);
+            int startX = getX[start-1];
+            int endX = getX[end-1];
             if (piece == 11) {
                 if (startX != 1) criticalSquares |= 1L << (start + 6);
                 if (startX != 8) criticalSquares |= 1L << (start + 8);
@@ -1348,6 +1371,14 @@ public class ChessProject {
     }
     static void undoMove(int move, int movedPiece, int captured, boolean wcsBefore, boolean wclBefore,
     boolean bcsBefore, boolean bclBefore, int enPassantSquareBefore, int halfmoveBefore, long zobristBefore) {
+        undoDeep--;
+        System.arraycopy(undoStack[undoDeep][0], 0, pieceActivity, 0, 64);
+        System.arraycopy(undoStack[undoDeep][1], 0, material, 0, 64);
+        System.arraycopy(undoStack[undoDeep][2], 0, centralControl, 0, 64);
+        System.arraycopy(undoStack[undoDeep][3], 0, kingSafety, 0, 64);
+        System.arraycopy(undoStack[undoDeep][4], 0, space, 0, 64);
+        System.arraycopy(undoStack[undoDeep][5], 0, rooksSeventh, 0, 64);
+        System.arraycopy(undoStack[undoDeep][6], 0, outposts, 0, 64);
         int start = extractStart(move);
         int end = extractEnd(move);
         int pieceAfter = mailbox[end-1];
@@ -1431,93 +1462,6 @@ public class ChessProject {
         friendlyPieceSquares = occupiedSquares(position[0] == 1);
         enemyPieceSquares = occupiedSquares(position[0] == 0);
         pieceSquares = whitePieceSquares | blackPieceSquares;
-        long worthUpdatingHorizontal = 0L;
-        long worthUpdatingDiagonal = 0L;
-        if (pawnStructureChanged) {
-            long criticalSquares = 0L;
-            int startX = getX(start);
-            int endX = getX(end);
-            if (movedPiece == 11) {
-                if (startX != 1) criticalSquares |= 1L << (start + 6);
-                if (startX != 8) criticalSquares |= 1L << (start + 8);
-            }
-            if (movedPiece == 11 || captured == 11) {
-                if (endX != 1) criticalSquares |= 1L << (end + 6);
-                if (endX != 8) criticalSquares |= 1L << (end + 8);
-            }
-            if (movedPiece == 12) {
-                if (startX != 1) criticalSquares |= 1L << (start - 10);
-                if (startX != 8) criticalSquares |= 1L << (start - 8);
-            }
-            if (movedPiece == 12 || captured == 12) {
-                if (endX != 1) criticalSquares |= 1L << (end - 10);
-                if (endX != 8) criticalSquares |= 1L << (end - 8);
-            }
-            if (enPassantCapture) {
-                if (movedPiece == 11) {
-                    //knight's distance from the end square, so -15 and -17 for white, +15 and +17 for black
-                    if (endX != 1) criticalSquares |= 1L << (end - 18);
-                    if (endX != 8) criticalSquares |= 1L << (end - 16);
-                    worthUpdatingHorizontal |= getBitboard(end - 9, pieceSquares, 5);
-                    worthUpdatingDiagonal |= getBitboard(end - 9, pieceSquares, 7);
-                }
-                if (movedPiece == 12) {
-                    if (endX != 1) criticalSquares |= 1L << (end + 14);
-                    if (endX != 8) criticalSquares |= 1L << (end + 16);
-                    worthUpdatingHorizontal |= getBitboard(end + 7, pieceSquares, 5);
-                    worthUpdatingDiagonal |= getBitboard(end + 7, pieceSquares, 7);
-                }
-            }
-            updateEvaluation(criticalSquares & (pieceBoard[6] | pieceBoard[7] | pieceBoard[8] | pieceBoard[9]));
-            while (criticalSquares != 0) {
-                int criticalSquare = Long.numberOfTrailingZeros(criticalSquares);
-                worthUpdatingHorizontal |= getBitboard(criticalSquare, pieceSquares, 5);
-                worthUpdatingDiagonal |= getBitboard(criticalSquare, pieceSquares, 7);
-                criticalSquares &= (criticalSquares - 1);
-            }
-        }
-        updateEvaluation(changedSquares);
-        if (start == 5 && end == 3) {
-            update(1);
-            update(4);
-            worthUpdatingHorizontal |= getBitboard(0, pieceSquares, 5);
-            worthUpdatingHorizontal |= getBitboard(3, pieceSquares, 5);
-            worthUpdatingDiagonal |= getBitboard(0, pieceSquares, 7);
-            worthUpdatingDiagonal |= getBitboard(3, pieceSquares, 7);
-        }
-        if (start == 5 && end == 7) {
-            update(6);
-            update(8);
-            worthUpdatingHorizontal |= getBitboard(5, pieceSquares, 5);
-            worthUpdatingHorizontal |= getBitboard(7, pieceSquares, 5);
-            worthUpdatingDiagonal |= getBitboard(5, pieceSquares, 7);
-            worthUpdatingDiagonal |= getBitboard(7, pieceSquares, 7);
-        }
-        if (start == 61 && end == 59) {
-            //black castle long
-            update(57);
-            update(60);
-            worthUpdatingHorizontal |= getBitboard(56, pieceSquares, 5);
-            worthUpdatingHorizontal |= getBitboard(59, pieceSquares, 5);
-            worthUpdatingDiagonal |= getBitboard(56, pieceSquares, 7);
-            worthUpdatingDiagonal |= getBitboard(59, pieceSquares, 7);
-        }
-        if (start == 61 && end == 63) {
-            //black castle short
-            update(62);
-            update(64);
-            worthUpdatingHorizontal |= getBitboard(61, pieceSquares, 5);
-            worthUpdatingHorizontal |= getBitboard(63, pieceSquares, 5);
-            worthUpdatingDiagonal |= getBitboard(61, pieceSquares, 7);
-            worthUpdatingDiagonal |= getBitboard(63, pieceSquares, 7);
-        }
-        worthUpdatingHorizontal |= getBitboard(start - 1, pieceSquares, 5);
-        worthUpdatingHorizontal |= getBitboard(end - 1, pieceSquares, 5);
-        worthUpdatingDiagonal |= getBitboard(start - 1, pieceSquares, 7);
-        worthUpdatingDiagonal |= getBitboard(end - 1, pieceSquares, 7);
-        updateEvaluation(worthUpdatingHorizontal & (pieceBoard[2] | pieceBoard[3] | pieceBoard[4] | pieceBoard[5]));
-        updateEvaluation(worthUpdatingDiagonal & (pieceBoard[2] | pieceBoard[3] | pieceBoard[6] | pieceBoard[7]));
-        if (tacticalMove) updateEvaluation(pieceBoard[10] | pieceBoard[11]);
         currentZobrist = zobristBefore;
     }
     static long legalMoves(int square, long checkingPieces) {
@@ -1623,8 +1567,8 @@ public class ChessProject {
             int difference = 0;
             if (capture) {
                 //most valuable victim, least valuable attacker
-                int victimWorth = (captured == 0) ? 10 : Math.abs(materialWorth(captured));
-                difference += (piece == 1 || piece == 2) ? 0 : 100 + victimWorth - Math.abs(materialWorth(piece));
+                int victimWorth = (captured == 0) ? 10 : Math.abs(materialWorth[captured]);
+                difference += (piece == 1 || piece == 2) ? 0 : 100 + victimWorth - Math.abs(materialWorth[piece]);
             }
             if (promotion) {
                 difference += 180;
@@ -1647,15 +1591,15 @@ public class ChessProject {
         int centerGain = Math.round(startProximity - endProximity);
         if (piece != 1 && piece != 2) cumulative += centerGain;
         //reward forward moves
-        cumulative += (pieceColor) ? getY(end) - getY(start) : getY(start) - getY(end);
+        cumulative += (pieceColor) ? getY[end-1] - getY[start-1] : getY[start-1] - getY[end-1];
         if (piece == 11 || piece == 12) {
             //reward pawn moves close to promotion
-            boolean farAdvanced = (pieceColor) ? getY(end) >= 6 : getY(end) <= 3;
+            boolean farAdvanced = (pieceColor) ? getY[end-1] >= 6 : getY[end-1] <= 3;
             if (farAdvanced) cumulative += 20;
         }
         if (piece == 5 || piece == 6) {
-            if (getY(end) == ((pieceColor) ? 7 : 2)) cumulative += 25;
-            if (getY(end) == ((pieceColor) ? 8 : 1) || getY(end) == ((pieceColor) ? 6 : 3)) cumulative += 10;
+            if (getY[end-1] == ((pieceColor) ? 7 : 2)) cumulative += 25;
+            if (getY[end-1] == ((pieceColor) ? 8 : 1) || getY[end-1] == ((pieceColor) ? 6 : 3)) cumulative += 10;
         }
         return Math.round(cumulative * pieceModifier);
     }
@@ -1754,8 +1698,8 @@ public class ChessProject {
             int end = extractEnd(move);
             int piece = mailbox[start-1];
             int captured = mailbox[end-1];
-            int materialGain = (captured == 0) ? 0 : Math.abs(materialWorth(captured));
-            materialGain -= (piece == 1 || piece == 2) ? 180 : Math.abs(materialWorth(piece));
+            int materialGain = (captured == 0) ? 0 : Math.abs(materialWorth[captured]);
+            materialGain -= (piece == 1 || piece == 2) ? 180 : Math.abs(materialWorth[piece]);
             if ((piece == 11 && end >= 57) || (piece == 12 && end <= 8)) materialGain += 80;
             materialGain += 180;
             tacticalMovesWithScores[i] = (((long) (~materialGain)) << 32) | (move & 0xffffffffL);
@@ -1789,52 +1733,6 @@ public class ChessProject {
         endgameScore += Long.bitCount(pieceBoard[4] | pieceBoard[5]) * 200; //rooks
         endgameScore += Long.bitCount(pieceBoard[6] | pieceBoard[7] | pieceBoard[8] | pieceBoard[9]) * 50; //bishops and knights
         return 1.0f - Math.min(1000.0f, endgameScore) / 1000.0f;
-    }
-    static long passedPawns(int type) {
-        /*
-        1 = white passed pawns, 2 = black passed pawns, 3 = white passer candidates,
-        4 = black passer candidates, 5 = white helpers, 6 = black helpers
-        */
-        long output = 0L;
-        int helpingNeighbors = 0, opposingNeighbors = 0;
-        for (int i = 0; i < 8; i++) {
-            if (type % 2 == 1 && whitePawnFiles[i] && !blackPawnFiles[i]) {
-                if (i != 0) {
-                    if (whitePawnFiles[i-1]) helpingNeighbors++;
-                    if (blackPawnFiles[i-1]) opposingNeighbors++;
-                }
-                if (i != 7) {
-                    if (whitePawnFiles[i+1]) helpingNeighbors++;
-                    if (blackPawnFiles[i+1]) opposingNeighbors++;
-                }
-                if (type == 1 && opposingNeighbors == 0) output |= (pieceBoard[10] & fileref[i]);
-                else if ((type == 3 || type == 5) && helpingNeighbors > opposingNeighbors) {
-                    if (type == 3) output |= (pieceBoard[10] & fileref[i]);
-                    else if (type == 5) {
-                        if (i != 0 && whitePawnFiles[i-1]) output |= (pieceBoard[10] & fileref[i-1]);
-                        if (i != 7 && whitePawnFiles[i+1]) output |= (pieceBoard[10] & fileref[i+1]);
-                    }
-                }
-            } else if (type % 2 == 0 && blackPawnFiles[i] && !whitePawnFiles[i]) {
-                if (i != 0) {
-                    if (blackPawnFiles[i-1]) helpingNeighbors++;
-                    if (whitePawnFiles[i-1]) opposingNeighbors++;
-                }
-                if (i != 7) {
-                    if (blackPawnFiles[i+1]) helpingNeighbors++;
-                    if (whitePawnFiles[i+1]) opposingNeighbors++;
-                }
-                if (type == 2 && opposingNeighbors == 0) output |= (pieceBoard[11] & fileref[i]);
-                else if ((type == 4 || type == 6) && helpingNeighbors > opposingNeighbors) {
-                    if (type == 4) output |= (pieceBoard[11] & fileref[i]);
-                    else if (type == 6) {
-                        if (i != 0 && blackPawnFiles[i-1]) output |= (pieceBoard[11] & fileref[i-1]);
-                        if (i != 7 && blackPawnFiles[i+1]) output |= (pieceBoard[11] & fileref[i+1]);
-                    }
-                }
-            }
-        }
-        return output;
     }
     static int simpleCheckmate() {
         /*
@@ -1917,8 +1815,8 @@ public class ChessProject {
                 int movedPiece = mailbox[extractStart(move) - 1];
                 int captured = mailbox[extractEnd(move) - 1];
                 if (maximizing
-                ? (best + Math.abs(materialWorth(captured)) + 10 < alpha)
-                : (best - Math.abs(materialWorth(captured)) - 10 > beta)) continue;
+                ? (best + Math.abs(materialWorth[captured]) + 10 < alpha)
+                : (best - Math.abs(materialWorth[captured]) - 10 > beta)) continue;
                 boolean wcsBefore = position[1] == 1;
                 boolean wclBefore = position[2] == 1;
                 boolean bcsBefore = position[3] == 1;
@@ -2084,10 +1982,10 @@ public class ChessProject {
             rookAttacks[i] = rookAddition;
             bishopAttacks[i] = bishopAddition;
             for (int j = 0; j < 64; j++) {
-                int x1 = getX(i+1);
-                int y1 = getY(i+1);
-                int x2 = getX(j+1);
-                int y2 = getY(j+1);
+                int x1 = getX[i];
+                int y1 = getY[i];
+                int x2 = getX[j];
+                int y2 = getY[j];
                 distanceBetweenSquares[i][j] = (float) Math.hypot(x2 - x1, y2 - y1);
             }
             translateSquare[i][0] = translate(i+1, 1, 0);
@@ -2120,6 +2018,59 @@ public class ChessProject {
             whiteHoleRef[i] = getWhiteHoles(whiteMask);
             blackHoleRef[i] = getBlackHoles(blackMask);
         }
+        for (int i = 0; i < 256; i++) {
+            for (int j = 0; j < 256; j++) {
+                int index = i * 256 + j;
+                Arrays.fill(whitePawnFiles, false);
+                Arrays.fill(blackPawnFiles, false);
+                long whitePawnBits = j;
+                long blackPawnBits = i;
+                while (whitePawnBits != 0) {
+                    whitePawnFiles[Long.numberOfTrailingZeros(whitePawnBits)] = true;
+                    whitePawnBits &= (whitePawnBits - 1);
+                }
+                while (blackPawnBits != 0) {
+                    blackPawnFiles[Long.numberOfTrailingZeros(blackPawnBits)] = true;
+                    blackPawnBits &= (blackPawnBits - 1);
+                }
+                for (int k = 0; k < 8; k++) {
+                    int helpingNeighbors = 0, opposingNeighbors = 0;
+                    if (whitePawnFiles[k] && !blackPawnFiles[k]) {
+                        if (k != 0) {
+                            if (whitePawnFiles[k-1]) helpingNeighbors++;
+                            if (blackPawnFiles[k-1]) opposingNeighbors++;
+                        }
+                        if (k != 7) {
+                            if (whitePawnFiles[k+1]) helpingNeighbors++;
+                            if (blackPawnFiles[k+1]) opposingNeighbors++;
+                        }
+                        if (opposingNeighbors == 0) passedPawnRef[index][0] |= fileref[k];
+                        else if (helpingNeighbors > opposingNeighbors) {
+                            passedPawnRef[index][2] |= fileref[k];
+                            if (k != 0 && whitePawnFiles[k-1]) passedPawnRef[index][4] |= fileref[k-1];
+                            if (k != 7 && whitePawnFiles[k+1]) passedPawnRef[index][4] |= fileref[k+1];
+                        }
+                    } else if (blackPawnFiles[k] && !whitePawnFiles[k]) {
+                        if (k != 0) {
+                            if (blackPawnFiles[k-1]) helpingNeighbors++;
+                            if (whitePawnFiles[k-1]) opposingNeighbors++;
+                        }
+                        if (k != 7) {
+                            if (blackPawnFiles[k+1]) helpingNeighbors++;
+                            if (whitePawnFiles[k+1]) opposingNeighbors++;
+                        }
+                        if (opposingNeighbors == 0) passedPawnRef[index][1] |= fileref[k];
+                        else if (helpingNeighbors > opposingNeighbors) {
+                            passedPawnRef[index][3] |= fileref[k];
+                            if (k != 0 && blackPawnFiles[k-1]) passedPawnRef[index][5] |= fileref[k-1];
+                            if (k != 7 && blackPawnFiles[k+1]) passedPawnRef[index][5] |= fileref[k+1];
+                        }
+                    }
+                }
+            }
+        }
+        Arrays.fill(whitePawnFiles, false);
+        Arrays.fill(blackPawnFiles, false);
         Scanner scanner = new Scanner(System.in);
         System.out.println("done");
         System.out.print("FEN: ");
@@ -2266,10 +2217,10 @@ public class ChessProject {
                 int bestMove = (int)(lastCompleted & 0xffffffffL);
                 int moveStart = extractStart(bestMove);
                 int moveEnd = extractEnd(bestMove);
-                int x1 = getX(moveStart);
-                int y1 = getY(moveStart);
-                int x2 = getX(moveEnd);
-                int y2 = getY(moveEnd);
+                int x1 = getX[moveStart-1];
+                int y1 = getY[moveStart-1];
+                int x2 = getX[moveEnd-1];
+                int y2 = getY[moveEnd-1];
                 System.out.printf("Best move: %c%d%c%d\n", ((char)(x1 + 96)), y1, ((char)(x2 + 96)), y2);
                 System.out.printf("in %f seconds\n", timeTaken);
                 System.out.printf("Total nodes searched: %d\n", nodes);
