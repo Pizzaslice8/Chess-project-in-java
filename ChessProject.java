@@ -1503,7 +1503,7 @@ public class ChessProject {
         basic = legalMovesBasic(square);
         long out = basic & absolutePinRestrictions[square-1];
         if (checkStatus == 1) out &= buildCheckRay(origin + 1, mailbox[origin]);
-        if (position[5] != 0 && (basic & (1 << (position[5]-1))) != 0) {
+        if (position[5] != 0 && (basic & (1L << (position[5]-1))) != 0) {
             //dealing with the "en passant bug"
             //for example rnb1kbnr/ppp1pppp/8/2KpPq2/8/8/PPPP1PPP/RNBQ1BNR w kq - 0 1
             if (piece == 11) {
