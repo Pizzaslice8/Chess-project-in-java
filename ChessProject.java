@@ -296,7 +296,7 @@ public class ChessProject {
                 currentY += rookDy[i];
             }
         }
-        return output;
+        return output & ~(1L << square);
     }
     static long fillWithBishop(int square, long pieces) {
         long output = 1L << square;
@@ -311,7 +311,7 @@ public class ChessProject {
                 currentY += bishopDy[i];
             }
         }
-        return output;
+        return output & ~(1L << square);
     }
     static long buildCheckRay(int checkOrigin, int piece) {
         int king = Long.numberOfTrailingZeros(pieceBoard[1 - position[0]]);
@@ -1973,13 +1973,13 @@ public class ChessProject {
             for (int subset = 0; subset < rookSubsets; subset++) {
                 long blockers = expand(subset, rookRelevant[i]);
                 int index = (int) ((blockers * rookMagics[i]) >>> rookShifts[i]);
-                rookAddition[index] = fillWithRook(i, blockers);
+                rookAddition[index] = fillWithRook(i, blockers); //remove the square the rook is on
             }
             int bishopSubsets = 1 << Long.bitCount(bishopRelevant[i]);
             for (int subset = 0; subset < bishopSubsets; subset++) {
                 long blockers = expand(subset, bishopRelevant[i]);
                 int index = (int) ((blockers * bishopMagics[i]) >>> bishopShifts[i]);
-                bishopAddition[index] = fillWithBishop(i, blockers);
+                bishopAddition[index] = fillWithBishop(i, blockers); //remove the square the bishop is on
             }
 
             rookAttacks[i] = rookAddition;
