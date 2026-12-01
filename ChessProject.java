@@ -534,7 +534,6 @@ public class ChessProject {
         while (whitePiecesClose != 0) {
             int squareid = Long.numberOfTrailingZeros(whitePiecesClose);
             int newPiece = mailbox[squareid];
-            int worth = Math.abs(materialWorth[newPiece]);
             long thatPieceVision = getBitboard(squareid, pieceSquares, newPiece);
             while (thatPieceVision != 0) {
                 int squareSeen = Long.numberOfTrailingZeros(thatPieceVision);
@@ -733,8 +732,6 @@ public class ChessProject {
         int piece = mailbox[square-1];
         if (piece == 0) return;
         int modifier = (piece % 2 == 1) ? 1 : -1;
-        int x = getX[square-1];
-        int y = getY[square-1];
         long controlledByEnemyPawns = (piece % 2 == 1) ? getCompositeBitboard(pieceBoard[11], 0L) : getCompositeBitboard(pieceBoard[10], 0L);
         long pieceVision = getBitboard(square-1, pieceSquares, piece);
         if ((pieceVision & (1L << 27)) != 0 && piece != 1 && piece != 2)
@@ -746,6 +743,8 @@ public class ChessProject {
         if ((pieceVision & (1L << 36)) != 0 && piece != 1 && piece != 2)
         centralControl[square-1] = centralControl[square-1] + modifier;
         material[square-1] = materialWorth[piece];
+        int equivalentY = 9 - getY[square-1];
+        int equivalent = getX[square-1] + 8 * (equivalentY - 1);
         int addition;
         switch (piece) {
             case 3:
@@ -790,8 +789,6 @@ public class ChessProject {
                 }
                 break;
             case 10:
-                int equivalentY = 9 - getY[square-1];
-                int equivalent = getX[square-1] + 8 * (equivalentY - 1);
                 pieceActivity[square-1] = modifier * knightBonus[equivalent-1];
                 if (((1L << (square - 1)) & whiteHoleRef[(int)((pieceBoard[10] & 0xffff00L) >>> 8)]) != 0) {
                     if (piecePresent(12, translateSquare[square-1][1])
@@ -804,72 +801,31 @@ public class ChessProject {
                 addition = getY[square-1] * getY[square-1];
                 if (currentEndgamePercent > 0.9) {
                     //outside passed pawns are super valuable in the endgame
-                    switch (getX[square-1]) {
-                        case 3:
-                        case 6:
-                            space[square-1] = Math.round(addition / 12.0f);
-                            break;
-                        case 4:
-                        case 5:
-                            space[square-1] = Math.round(addition / 7.0f);
-                            break;
-                        default:
-                            space[square-1] = Math.round(addition / 4.0f);
-                            break;
-                    }
+                    if (getX[square-1] == 3 || getX[square-1] == 6) space[square-1] = Math.round(addition / 12.0f);
+                    else if (getX[square-1] == 4 || getX[square-1] == 5) space[square-1] = Math.round(addition / 7.0f);
+                    else space[square-1] = Math.round(addition / 4.0f);
                 } else {
                     //central space is more valuable in the middlegame
-                    switch (getX[square-1]) {
-                        case 3:
-                        case 6:
-                            space[square-1] = Math.round(addition / 4.0f);
-                            break;
-                        case 4:
-                        case 5:
-                            space[square-1] = Math.round(addition / 7.0f);
-                            break;
-                        default:
-                            space[square-1] = Math.round(addition / 12.0f);
-                            break;
-                    }
+                    if (getX[square-1] == 3 || getX[square-1] == 6) space[square-1] = Math.round(addition / 4.0f);
+                    else if (getX[square-1] == 4 || getX[square-1] == 5) space[square-1] = Math.round(addition / 7.0f);
+                    else space[square-1] = Math.round(addition / 12.0f);
                 }
                 break;
             case 12:
                 addition = -1 * (9 - getY[square-1]) * (9 - getY[square-1]);
                 if (currentEndgamePercent > 0.9) {
                     //outside passed pawns are super valuable in the endgame
-                    switch (getX[square-1]) {
-                        case 3:
-                        case 6:
-                            space[square-1] = Math.round(addition / 12.0f);
-                            break;
-                        case 4:
-                        case 5:
-                            space[square-1] = Math.round(addition / 7.0f);
-                            break;
-                        default:
-                            space[square-1] = Math.round(addition / 4.0f);
-                            break;
-                    }
+                    if (getX[square-1] == 3 || getX[square-1] == 6) space[square-1] = Math.round(addition / 12.0f);
+                    else if (getX[square-1] == 4 || getX[square-1] == 5) space[square-1] = Math.round(addition / 7.0f);
+                    else space[square-1] = Math.round(addition / 4.0f);
                 } else {
                     //central space is more valuable in the middlegame
-                    switch (getX[square-1]) {
-                        case 3:
-                        case 6:
-                            space[square-1] = Math.round(addition / 4.0f);
-                            break;
-                        case 4:
-                        case 5:
-                            space[square-1] = Math.round(addition / 7.0f);
-                            break;
-                        default:
-                            space[square-1] = Math.round(addition / 12.0f);
-                            break;
-                    }
+                    if (getX[square-1] == 3 || getX[square-1] == 6) space[square-1] = Math.round(addition / 4.0f);
+                    else if (getX[square-1] == 4 || getX[square-1] == 5) space[square-1] = Math.round(addition / 7.0f);
+                    else space[square-1] = Math.round(addition / 12.0f);
                 }
                 break;
-            default:
-                break;
+            default: break;
         }
     }
     static void updateEvaluation(long squares) {
@@ -1109,8 +1065,6 @@ public class ChessProject {
         int epSquare = position[5];
         boolean tacticalMove = isTacticalMove(move);
         boolean pawnStructureChanged = piece == 11 || piece == 12 || captured == 11 || captured == 12;
-        int whiteKing = Long.numberOfTrailingZeros(pieceBoard[0]);
-        int blackKing = Long.numberOfTrailingZeros(pieceBoard[1]);
         if (position[5] != 0 && piece != 11 && piece != 12) {
             currentZobrist ^= zobrist[position[5]-1][12];
             position[5] = 0;
@@ -1245,8 +1199,8 @@ public class ChessProject {
                 }
                 if (start > 48 && start <= 56) {
                     //promotion
-                    pieceBoard[10] ^= (1L << end-1);
-                    pieceBoard[2] |= (1L << end-1);
+                    pieceBoard[10] ^= (1L << (end - 1));
+                    pieceBoard[2] |= (1L << (end - 1));
                     mailbox[end-1] = 3;
                     currentZobrist ^= zobrist[end-1][10];
                     currentZobrist ^= zobrist[end-1][2];
@@ -1275,8 +1229,8 @@ public class ChessProject {
                 }
                 if (start > 8 && start <= 16) {
                     //promotion
-                    pieceBoard[11] ^= (1L << end-1);
-                    pieceBoard[3] |= (1L << end-1);
+                    pieceBoard[11] ^= (1L << (end - 1));
+                    pieceBoard[3] |= (1L << (end - 1));
                     mailbox[end-1] = 4;
                     currentZobrist ^= zobrist[end-1][11];
                     currentZobrist ^= zobrist[end-1][3];
@@ -1412,8 +1366,6 @@ public class ChessProject {
             if (end == 63) changedSquares |= (1L << 63) | (1L << 61);
         }
         boolean pawnStructureChanged = movedPiece == 11 || movedPiece == 12 || captured == 11 || captured == 12;
-        int whiteKing = Long.numberOfTrailingZeros(pieceBoard[0]);
-        int blackKing = Long.numberOfTrailingZeros(pieceBoard[1]);
         position[0] = 1 - position[0];
         position[5] = enPassantSquareBefore;
         position[6] = halfmoveBefore;
@@ -1499,7 +1451,6 @@ public class ChessProject {
             return basic & (~opposingAttackMap);
         }
         int origin = Long.numberOfTrailingZeros(checkingPieces);
-        int checkingPiece = (checkStatus == 0) ? 0 : mailbox[origin];
         basic = legalMovesBasic(square);
         long out = basic & absolutePinRestrictions[square-1];
         if (checkStatus == 1) out &= buildCheckRay(origin + 1, mailbox[origin]);
@@ -1632,7 +1583,6 @@ public class ChessProject {
         long check = checkPieces();
         Arrays.fill(absolutePinRestrictions, -1L);
         if (check == 0) {
-            int checkingPiece = (check == 0) ? 0 : mailbox[Long.numberOfTrailingZeros(check)];
             long enemyPiecesCopy = enemyPieces;
             while (enemyPiecesCopy != 0) {
                 int pieceSquare = Long.numberOfTrailingZeros(enemyPiecesCopy);
@@ -1667,7 +1617,6 @@ public class ChessProject {
         long check = checkPieces();
         Arrays.fill(absolutePinRestrictions, -1L);
         if (check == 0) {
-            int checkingPiece = (check == 0) ? 0 : mailbox[Long.numberOfTrailingZeros(check)];
             long enemyPiecesCopy = enemyPieces;
             while (enemyPiecesCopy != 0) {
                 int pieceSquare = Long.numberOfTrailingZeros(enemyPiecesCopy);
@@ -1695,7 +1644,6 @@ public class ChessProject {
         return quantity;
     }
     static void sortMoves(int quantity) {
-        float tacticalModifier = Math.min(activePieces(), 4) / 4.0f;
         int t = getTranspositionIndex();
         int hashedMove = (t == -1) ? 0 : extractTranspositionData(dataStorage[t], 1);
         for (int j = 0; j < quantity; j++) {
@@ -2265,7 +2213,7 @@ public class ChessProject {
                 int raw = (int)(lastCompleted >> 32);
                 float rawEval = raw;
                 float evaluation = rawEval / 10.0f; // convert decipawns (1/10 pawn) to pawns
-                if (evaluation == 819.1 || evaluation == -819.2) {
+                if (evaluation > 800 || evaluation < -800) {
                     System.out.print("\u001b[33m");
                     System.out.printf("Evaluation: %f", evaluation);
                     System.out.print("\u001b[0m");
