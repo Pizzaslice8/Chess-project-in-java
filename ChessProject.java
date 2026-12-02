@@ -10,6 +10,11 @@ public class ChessProject {
     & "C:\Users\cbh5981\Documents\jdk-27\bin\java.exe" "C:\Users\cbh5981\Documents\Chess-project-in-java\ChessProject.java"
 
     */
+    static enum NodeType {
+        PV,
+        CUT,
+        ALL
+    }
     static long empty, whiteToMove, blackToMove, zobristWCS, zobristWCL, zobristBCS, zobristBCL, nodes = 0L;
     static final long rightBitsOnly = Integer.MAX_VALUE;
     static final long leftBitsOnly = (-1L) ^ Integer.MAX_VALUE;
@@ -1831,7 +1836,12 @@ public class ChessProject {
         }
         return best;
     }
-    static long evalDepth(int depth, int alpha, int beta, long previousResult) {
+    static NodeType nodeSequence(NodeType nodeType) {
+        if (nodeType == NodeType.CUT) return NodeType.ALL;
+        if (nodeType == NodeType.ALL) return NodeType.CUT;
+        return NodeType.PV;
+    }
+    static long evalDepth(int depth, int alpha, int beta, long previousResult, NodeType nodeType) {
         if (depth == maxDepth) Arrays.fill(killerMoves, false);
         if (previousResult != baseLeftBit && depth == maxDepth) {
             //aspiration window
@@ -1840,7 +1850,7 @@ public class ChessProject {
             //in case previousResult[0] is less than 50 away from -8192
             int higher = (evalOnly < 8191) ? evalOnly + 50 : 8191;
             //in case previousResult[0] is less than 50 away from 8191
-            long shallowSearch = evalDepth(depth, lower, higher, baseLeftBit);
+            long shallowSearch = evalDepth(depth, lower, higher, baseLeftBit, nodeType);
             if ((shallowSearch >> 32) < higher && (shallowSearch >> 32) > lower) return shallowSearch;
         }
         int alphaOriginal = alpha;
@@ -1869,10 +1879,11 @@ public class ChessProject {
         }
         nodes++;
         boolean maximizing = position[0] == 1;
-        //null move pruning
-        boolean hasNullMoveBound = maximizing ? beta < 8191 : alpha > -8192;
-        if (depth > 2 && hasNullMoveBound && !pawnEndgame()
-        && !inCheck() && depth < maxDepth && activePieces() > 2) { //don't want to do this at the root node
+        boolean alphaBetaReduced = maximizing ? beta < 8191 : alpha > -8192;
+        boolean checked = inCheck();
+        if (depth > 2 && alphaBetaReduced && !pawnEndgame()
+        && !checked && depth < maxDepth && activePieces() > 2 && nodeType != NodeType.PV) { //don't want to do this at the root node
+            //null move pruning, pass the move and if the position is stil really good, return beta
             long evalPass;
             int enPassantSquare = position[5];
             position[0] = 1 - position[0]; //make a null move
@@ -1882,8 +1893,8 @@ public class ChessProject {
             if (enPassantSquare != 0) currentZobrist ^= zobrist[enPassantSquare-1][12];
             int nullDepth = depth - 3;
             evalPass = maximizing
-            ? evalDepth(nullDepth, beta - 1, beta, baseLeftBit)
-            : evalDepth(nullDepth, alpha, alpha + 1, baseLeftBit);
+            ? evalDepth(nullDepth, beta - 1, beta, baseLeftBit, NodeType.CUT)
+            : evalDepth(nullDepth, alpha, alpha + 1, baseLeftBit, NodeType.CUT);
             position[0] = 1 - position[0]; //restore original position
             position[5] = enPassantSquare;
             currentZobrist ^= whiteToMove;
@@ -1893,16 +1904,36 @@ public class ChessProject {
                 return ((long)(maximizing ? beta : alpha)) << 32;
             }
         }
+        if ((depth == 2 || depth == 3) && alphaBetaReduced && !checked && nodeType != NodeType.PV && depth < maxDepth) {
+            //reverse futility pruning, return beta if static evaluation is so much higher than beta
+            int staticEval = currentCount();
+            if (maximizing) {
+                if (staticEval - 10 > beta) return ((long) beta) << 32;
+            } else {
+                if (staticEval + 10 < alpha) return ((long) alpha) << 32;
+            }
+        }
         if (depth == 0) return ((long)evalQ(alpha, beta, 0)) << 32;
+        //razoring, drop to quiescence search if static evaluation is so much lower than alpha
+        if (depth == 1 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
+            int staticEval = currentCount();
+            if (maximizing) {
+                if (staticEval + 10 < alpha) return ((long)evalQ(alpha, beta, 0)) << 32;
+            } else {
+                if (staticEval - 10 > beta) return ((long)evalQ(alpha, beta, 0)) << 32;
+            }
+        }
         int quantity = generateMoves();
         if (quantity == 0) {
-            if (inCheck()) return (position[0] == 1) ? (-4000L << 32) : (4000L << 32);
+            if (checked) return (position[0] == 1) ? (-4000L << 32) : (4000L << 32);
             return 0;
         }
         sortMoves(quantity);
         System.arraycopy(legalMoveList, 0, movesStorage[depth - 1], 0, quantity);
         int evaluation = maximizing ? -8192 : 8191;
         int bestMove = 0;
+        boolean zeroWindow = beta - alpha == 1;
+        int crushingMoves = 0;
         for (int i = 0; i < quantity; i++) {
             if (movesStorage[depth - 1][i] == 0) break;
             int move = movesStorage[depth - 1][i];
@@ -1916,23 +1947,89 @@ public class ChessProject {
             int halfmoveBefore = position[6];
             long zobristBefore = currentZobrist;
             makeMove(move);
-            int potential;
-            //principal variation search
-            //late move reductions, search the first move fully, then search subsequent moves with zero window and do a full search if it performs well
-            if (i == 0) {
-                potential = (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit) >> 32);
-            } else {
-                if (!isTacticalMove(move) && !inCheck() && (depth == 2 || depth == 3)) {
-                    int trial = (int)(evalDepth(depth - 2, alpha, beta, baseLeftBit) >> 32);
-                    if (maximizing ? trial <= alpha : trial >= beta) potential = trial;
-                    else potential = (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit) >> 32);
+            int staticEval = currentCount();
+            //futility pruning, prune if static evaluation is so much lower than alpha
+            if (depth == 1 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
+                if (maximizing) {
+                    if (staticEval + 10 < alpha) {
+                        undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
+                        bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                        continue;
+                    }
                 } else {
+                    if (staticEval - 10 > beta) {
+                        undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
+                        bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                        continue;
+                    }
+                }
+            }
+            //extended futility pruning, prune if static evaluation is a ton less than alpha
+            if (depth == 2 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
+                if (maximizing) {
+                    if (staticEval + 20 < alpha) {
+                        undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
+                        bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                        continue;
+                    }
+                } else {
+                    if (staticEval - 20 > beta) {
+                        undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
+                        bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                        continue;
+                    }
+                }
+            }
+            //multi-cut, search the first 5 moves at super shallow depth, if 2 or more beat beta, return beta
+            if (zeroWindow && i < 5 && depth > 3) {
+                int shallow = (int)(evalDepth(depth - 3, alpha, beta, baseLeftBit, NodeType.CUT) >> 32);
+                if (nodeType != NodeType.PV) {
                     if (maximizing) {
-                        int trial = (int)(evalDepth(depth - 1, alpha, alpha + 1, baseLeftBit) >> 32);
-                        potential = (trial > alpha) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit) >> 32) : trial;
+                        if (shallow > beta) {
+                            if (++crushingMoves == 2) {
+                                undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
+                                bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                                return ((long) beta) << 32;
+                            }
+                        }
                     } else {
-                        int trial = (int)(evalDepth(depth - 1, beta - 1, beta, baseLeftBit) >> 32);
-                        potential = (trial < beta) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit) >> 32) : trial;
+                        if (shallow < alpha) {
+                            if (++crushingMoves == 2) {
+                                undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
+                                bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                                return ((long) alpha) << 32;
+                            }
+                        }
+                    }
+                }
+            }
+            int potential;
+            //principal variation search, search the first move fully, then search subsequent moves with zero window and do a full search if it performs well
+            if (i == 0) {
+                potential = (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, nodeSequence(nodeType)) >> 32);
+            } else {
+                if (!isTacticalMove(move) && !checked && (depth == 2 || depth == 3)) {
+                    //late move reductions, near leaf nodes, search at depth - 2 first, and if it performs well search at depth - 1
+                    if (maximizing) {
+                        int trial = (int)(evalDepth(depth - 2, alpha, alpha + 1, baseLeftBit, NodeType.CUT) >> 32);
+                        potential = (trial > alpha) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.PV) >> 32) : trial;
+                    } else {
+                        int trial = (int)(evalDepth(depth - 2, beta - 1, beta, baseLeftBit, NodeType.CUT) >> 32);
+                        potential = (trial < beta) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.PV) >> 32) : trial;
+                    }
+                } else {
+                    if (zeroWindow) {
+                        // alpha + 1 = beta, so second search does the exact same thing
+                        if (maximizing) potential = (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.CUT) >> 32);
+                        else potential = (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.CUT) >> 32);
+                    } else {
+                        if (maximizing) {
+                            int trial = (int)(evalDepth(depth - 1, alpha, alpha + 1, baseLeftBit, NodeType.CUT) >> 32);
+                            potential = (trial > alpha) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.PV) >> 32) : trial;
+                        } else {
+                            int trial = (int)(evalDepth(depth - 1, beta - 1, beta, baseLeftBit, NodeType.CUT) >> 32);
+                            potential = (trial < beta) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.PV) >> 32) : trial;
+                        }
                     }
                 }
             }
@@ -2208,7 +2305,7 @@ public class ChessProject {
                 System.out.println("Calculating...");
                 long start = System.nanoTime();
                 nodes = 0L;
-                lastCompleted = evalDepth(j, -8192, 8191, lastCompleted);
+                lastCompleted = evalDepth(j, -8192, 8191, lastCompleted, NodeType.PV);
                 float timeTaken = (System.nanoTime() - start) / 1000000000.0f;
                 int raw = (int)(lastCompleted >> 32);
                 float rawEval = raw;
