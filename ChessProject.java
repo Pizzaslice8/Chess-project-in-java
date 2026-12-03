@@ -1912,9 +1912,9 @@ public class ChessProject {
                 return ((long)(maximizing ? beta : alpha)) << 32;
             }
         }
+        int staticEval = currentCount();
         if ((depth == 2 || depth == 3) && alphaBetaReduced && !checked && nodeType != NodeType.PV && depth < maxDepth) {
             //reverse futility pruning, return beta if static evaluation is so much higher than beta
-            int staticEval = currentCount();
             if (maximizing) {
                 if (staticEval - 10 > beta) return ((long) beta) << 32;
             } else {
@@ -1924,7 +1924,6 @@ public class ChessProject {
         if (depth == 0) return ((long)evalQ(alpha, beta, 0)) << 32;
         //razoring, drop to quiescence search if static evaluation is so much lower than alpha
         if (depth == 1 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
-            int staticEval = currentCount();
             if (maximizing) {
                 if (staticEval + 10 < alpha) return ((long)evalQ(alpha, beta, 0)) << 32;
             } else {
@@ -1955,7 +1954,7 @@ public class ChessProject {
             int halfmoveBefore = position[6];
             long zobristBefore = currentZobrist;
             makeMove(move);
-            int staticEval = currentCount();
+            staticEval = currentCount();
             //futility pruning, prune if static evaluation is so much lower than alpha
             if (depth == 1 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
                 if (maximizing) {
