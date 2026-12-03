@@ -466,9 +466,12 @@ public class ChessProject {
     }
     static void store(int evaluation, int bestMove, int depth, int bound) {
         int index = (int)(currentZobrist & (length - 1));
-        zobristStorage[index] = currentZobrist;
-        dataStorage[index] = compressTranspositionData(evaluation, bestMove, depth, bound);
-        transpositionOccupied[index] = true;
+        int depthNow = extractTranspositionData(dataStorage[index], 2);
+        if (depth >= depthNow) {
+            zobristStorage[index] = currentZobrist;
+            dataStorage[index] = compressTranspositionData(evaluation, bestMove, depth, bound);
+            transpositionOccupied[index] = true;
+        }
     }
     static int getTranspositionIndex() {
         int index = (int)(currentZobrist & (length - 1));
@@ -1809,9 +1812,14 @@ public class ChessProject {
                 int move = movesStorageQ[depth][i];
                 int movedPiece = mailbox[extractStart(move) - 1];
                 int captured = mailbox[extractEnd(move) - 1];
-                if (maximizing
-                ? (best + Math.abs(materialWorth[captured]) + 10 < alpha)
-                : (best - Math.abs(materialWorth[captured]) - 10 > beta)) continue;
+                //delta pruning, prune if current score + material worth + a margin is still unable to raise alpha
+                if (extractEnd(move) == position[5] && (movedPiece == 11 || movedPiece == 12)) {
+                    if (maximizing ? (best + 20 > alpha) : (best - 20 > beta)) continue;
+                } else {
+                    if (maximizing
+                    ? (best + Math.abs(materialWorth[captured]) + 10 < alpha)
+                    : (best - Math.abs(materialWorth[captured]) - 10 > beta)) continue;
+                }
                 boolean wcsBefore = position[1] == 1;
                 boolean wclBefore = position[2] == 1;
                 boolean bcsBefore = position[3] == 1;
@@ -2008,14 +2016,14 @@ public class ChessProject {
             if (i == 0) {
                 potential = (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, nodeSequence(nodeType)) >> 32);
             } else {
-                if (!isTacticalMove(move) && !checked && (depth == 2 || depth == 3)) {
+                if (!isTacticalMove(move) && !checked && depth >= 4) {
                     //late move reductions, near leaf nodes, search at depth - 2 first, and if it performs well search at depth - 1
                     if (maximizing) {
-                        int trial = (int)(evalDepth(depth - 2, alpha, alpha + 1, baseLeftBit, NodeType.CUT) >> 32);
-                        potential = (trial > alpha) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.PV) >> 32) : trial;
+                        int trial = (int)(evalDepth(depth - 3, alpha, alpha + 1, baseLeftBit, NodeType.CUT) >> 32);
+                        potential = (trial > alpha) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.CUT) >> 32) : trial;
                     } else {
-                        int trial = (int)(evalDepth(depth - 2, beta - 1, beta, baseLeftBit, NodeType.CUT) >> 32);
-                        potential = (trial < beta) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.PV) >> 32) : trial;
+                        int trial = (int)(evalDepth(depth - 3, beta - 1, beta, baseLeftBit, NodeType.CUT) >> 32);
+                        potential = (trial < beta) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.CUT) >> 32) : trial;
                     }
                 } else {
                     if (zeroWindow) {
