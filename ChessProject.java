@@ -1662,19 +1662,8 @@ public class ChessProject {
             int score = calculateScore(legalMoveList[j]);
             movesWithScores[j] = (((long) (~score)) << 32) | (legalMoveList[j] & 0xffffffffL);
         }
-        //Insertion sort is only faster for small lists
-        if (quantity > 5) Arrays.sort(movesWithScores, 0, quantity);
-        else {
-            for (int i = 1; i < quantity; i++) {
-                long value = movesWithScores[i];
-                int j = i;
-                while (j > 0 && movesWithScores[j-1] > value) {
-                    movesWithScores[j] = movesWithScores[j-1];
-                    j--;
-                }
-                movesWithScores[j] = value;
-            }
-        }
+        //Insertion sort is not faster than Arrays.sort, I tried
+        Arrays.sort(movesWithScores, 0, quantity);
         for (int j = 0; j < quantity; j++) legalMoveList[j] = (int) movesWithScores[j];
     }
     static void sortTacticalMoves(int quantity) {
@@ -1690,18 +1679,7 @@ public class ChessProject {
             materialGain += 180;
             tacticalMovesWithScores[i] = (((long) (~materialGain)) << 32) | (move & 0xffffffffL);
         }
-        if (quantity > 5) Arrays.sort(tacticalMovesWithScores, 0, quantity);
-        else {
-            for (int i = 1; i < quantity; i++) {
-                long value = tacticalMovesWithScores[i];
-                int j = i;
-                while (j > 0 && tacticalMovesWithScores[j-1] > value) {
-                    tacticalMovesWithScores[j] = tacticalMovesWithScores[j-1];
-                    j--;
-                }
-                tacticalMovesWithScores[j] = value;
-            }
-        }
+        Arrays.sort(tacticalMovesWithScores, 0, quantity);
         for (int i = 0; i < quantity; i++) tacticalMoves[i] = (int) tacticalMovesWithScores[i];
     }
     static boolean isTacticalMove(int move) {
