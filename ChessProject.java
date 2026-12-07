@@ -1,7 +1,6 @@
 import java.util.Scanner;
 import java.util.Arrays;
 import java.util.Random;
-import java.lang.Math;
 
 public class ChessProject {
     /*
@@ -26,15 +25,7 @@ public class ChessProject {
     static final long leftBitsOnly = (-1L) ^ Integer.MAX_VALUE;
     static final long baseLeftBit = Long.lowestOneBit(leftBitsOnly);
     static final int length = 0x800000; //around 8 million
-    static long[][] zobrist = new long[64][13]; //13th slot is for if the square is available for en passant
-    //moves
-    static int[][] movesStorage = new int[100][218];
-    static int[][] movesStorageQ = new int[5][218];
-    static int[] legalMoveList = new int[218]; //most number of legal moves in a position is 218
-    static int[] tacticalMoves = new int[218];
-    static long[] movesWithScores = new long[218];
-    static long[] tacticalMovesWithScores = new long[218];
-    static long[] absolutePinRestrictions = new long[64];
+    static final long[][] zobrist = new long[64][13]; //13th slot is for if the square is available for en passant
     //references
     static final byte[] getX = {
         1, 2, 3, 4, 5, 6, 7, 8,
@@ -112,45 +103,18 @@ public class ChessProject {
         -8,  -8,  -5,  -5, -5, -5, -8,  -8,
         -12, -5,  -5,  -5, -5, -5, -5,  -12 
     };
-    static long[] whiteHoleRef = new long[65536];
-    static long[] blackHoleRef = new long[65536];
-    static long[] expandTemplate = new long[6];
-    static long[] rookRelevant = new long[64];
-    static long[] bishopRelevant = new long[64];
+    static final long[] whiteHoleRef = new long[65536];
+    static final long[] blackHoleRef = new long[65536];
+    static final long[] expandTemplate = new long[6];
+    static final long[] rookRelevant = new long[64];
+    static final long[] bishopRelevant = new long[64];
     static final int[] bishopDx = {1, 1, -1, -1};
     static final int[] bishopDy = {-1, 1, 1, -1};
     static final int[] rookDx = {1, 0, -1, 0};
     static final int[] rookDy = {0, 1, 0, -1};
     //bitboards
-    static long[][] bishopAttacks = new long[64][];
-    static long[][] rookAttacks = new long[64][];
-    //position data
-    static int[] position = new int[7];
-    static long currentZobrist;
-    static long[] pieceBoard = new long[12];
-    static byte[] mailbox = new byte[64];
-    static int maxDepth;
-    //move ordering heuristics
-    static boolean[] killerMoves = new boolean[4096];
-    static int[] history = new int[4096];
-    static int historyStored = 0;
-    //transposition table
-    static boolean[] transpositionOccupied = new boolean[length];
-    static long[] zobristStorage = new long[length];
-    static int[] dataStorage = new int[length];
-    //metrics
-    static int[] pieceActivity = new int[64], material = new int[64], centralControl = new int[64],
-    kingSafety = new int[64], space = new int[64], rooksSeventh = new int[64], outposts = new int[64];
-    static int[][][] undoStack = new int[100][7][64];
-    static long[] undoStackActivePieces = new long[100];
-    static int undoDeep = 0;
-    //misc.
-    static long pieceSquares = 0L, whitePieceSquares = 0L, blackPieceSquares = 0L,
-    friendlyPieceSquares = 0L, enemyPieceSquares = 0L;
-    static long opposingAttackMap = 0L;
-    static float passedPawnsCurrentScore = 0.0f; 
-    static float currentEndgamePercent = 0.0f;
-    static long currentActivePieces = 0L;
+    static final long[][] bishopAttacks = new long[64][];
+    static final long[][] rookAttacks = new long[64][];
     //non-magic bitboards
     static final long[] whitePawnVision = {
         0x200L, 0x500L, 0xa00L, 0x1400L, 0x2800L, 0x5000L, 0xa000L, 0x4000L, 0x20000L, 0x50000L, 0xa0000L, 0x140000L,
@@ -252,6 +216,43 @@ public class ChessProject {
         53, 54, 54, 54, 54, 54, 54, 53,
         52, 53, 53, 53, 53, 53, 53, 52
     };
+    //moves
+    static int[][] movesStorage = new int[100][218];
+    static int[][] movesStorageQ = new int[5][218];
+    static int[] legalMoveList = new int[218]; //most number of legal moves in a position is 218
+    static int[] tacticalMoves = new int[218];
+    static long[] movesWithScores = new long[218];
+    static long[] tacticalMovesWithScores = new long[218];
+    static long[] absolutePinRestrictions = new long[64];
+    //position data
+    static int[] position = new int[7];
+    static long currentZobrist;
+    static long[] pieceBoard = new long[12];
+    static byte[] mailbox = new byte[64];
+    static int maxDepth;
+    //move ordering heuristics
+    static boolean[] killerMoves = new boolean[4096];
+    static int[] history = new int[4096];
+    static int historyStored = 0;
+    //transposition table
+    static boolean[] transpositionOccupied = new boolean[length];
+    static long[] zobristStorage = new long[length];
+    static int[] dataStorage = new int[length];
+    //metrics
+    static int[] pieceActivity = new int[64], material = new int[64], centralControl = new int[64],
+    kingSafety = new int[64], space = new int[64], rooksSeventh = new int[64], outposts = new int[64];
+    static int[][][] undoStack = new int[100][7][64];
+    static long[] undoStackActivePieces = new long[100];
+    static int undoDeep = 0;
+    //misc.
+    static long pieceSquares = 0L, whitePieceSquares = 0L, blackPieceSquares = 0L,
+    friendlyPieceSquares = 0L, enemyPieceSquares = 0L;
+    static long opposingAttackMap = 0L;
+    static long controlledByWhitePawns = 0L;
+    static long controlledByBlackPawns = 0L;
+    static float passedPawnsCurrentScore = 0.0f; 
+    static float currentEndgamePercent = 0.0f;
+    static long currentActivePieces = 0L;
     static long relevantRookMask(int square) {
         long mask = 0L;
         int x = square % 8;
@@ -565,15 +566,20 @@ public class ChessProject {
         int outputNontactical = 0;
         int materialDifferential = 0;
         float activePiecesModifier = Math.min(Long.bitCount(currentActivePieces), 4) / 4.0f;
-        for (int i = 0; i < 64; i++) {
-            outputTactical += pieceActivity[i] + centralControl[i]
-            + kingSafety[i] + rooksSeventh[i] + (space[i] + outposts[i]) / 3;
-            outputNontactical += centralControl[i] + space[i] + outposts[i]
-            + (pieceActivity[i] + kingSafety[i] + rooksSeventh[i]) / 3;
-            materialDifferential += material[i];
+        long pieceSquaresCopy = pieceSquares;
+        while (pieceSquaresCopy != 0) {
+            int s = Long.numberOfTrailingZeros(pieceSquaresCopy);
+            outputTactical += pieceActivity[s] + centralControl[s]
+            + rooksSeventh[s] + (space[s] + outposts[s]) / 3;
+            outputNontactical += centralControl[s] + space[s] + outposts[s]
+            + (pieceActivity[s] + rooksSeventh[s]) / 3;
+            materialDifferential += material[s];
+            pieceSquaresCopy &= (pieceSquaresCopy - 1);
         }
-        int tacticalOutput = outputTactical + ((position[0] == 1) ? 1 : -1) + bishopPairBonus(true);
-        int nontacticalOutput = outputNontactical + ((position[0] == 1) ? 1 : -1) + bishopPairBonus(false);
+        int tacticalOutput = outputTactical + Math.round(whiteKingActivity + whiteKingSafety + blackKingActivity + blackKingSafety)
+        + ((position[0] == 1) ? 1 : -1) + bishopPairBonus(true);
+        int nontacticalOutput = outputNontactical + Math.round((whiteKingActivity + whiteKingSafety + blackKingActivity + blackKingSafety) / 3.0f)
+        + ((position[0] == 1) ? 1 : -1) + bishopPairBonus(false);
         //material matters more in the endgame
         float materialModifier = 1 + currentEndgamePercent;
         if ((pieceBoard[2] | pieceBoard[3] | pieceBoard[4] | pieceBoard[5]) == 0) {
@@ -582,7 +588,7 @@ public class ChessProject {
                 materialModifier = 5;
             }
             //minor piece endgame, any material advantage is very important
-            materialModifier = 3;
+            else materialModifier = 3;
         }
         float subtotal = activePiecesModifier * tacticalOutput
         + (1 - activePiecesModifier) * nontacticalOutput+ materialDifferential * materialModifier;
@@ -690,7 +696,7 @@ public class ChessProject {
         int piece = mailbox[square-1];
         if (piece == 0) return;
         int modifier = (piece % 2 == 1) ? 1 : -1;
-        long controlledByEnemyPawns = (piece % 2 == 1) ? getCompositeBitboard(pieceBoard[11], 0L) : getCompositeBitboard(pieceBoard[10], 0L);
+        long controlledByEnemyPawns = (piece % 2 == 1) ? controlledByBlackPawns : controlledByWhitePawns;
         long pieceVision = getBitboard(square-1, pieceSquares, piece);
         if ((pieceVision & (1L << 27)) != 0 && piece != 1 && piece != 2)
         centralControl[square-1] = centralControl[square-1] + modifier;
@@ -920,7 +926,7 @@ public class ChessProject {
         System.out.print("Static evaluation: ");
         System.out.println(currentCount());
     }
-    static long legalMovesBasic(int square) {
+    static long legalMovesBasic(int square, boolean checkCastling) {
         long output = 0L;
         int piece = mailbox[square-1];
         boolean color = color(piece);
@@ -986,7 +992,7 @@ public class ChessProject {
                 squares &= (squares-1);
             }
         }
-        if (!inCheck() && (piece == 1 || piece == 2)) {
+        if (checkCastling && (piece == 1 || piece == 2)) {
             if (square == 5) {
                 if (position[1] == 1 && ((pieceBoard[4] & (1L << 7)) != 0) && isEmpty(6) && isEmpty(7)) {
                     if ((opposingAttackMap & 32L) == 0 && (opposingAttackMap & 64L) == 0)
@@ -1298,12 +1304,11 @@ public class ChessProject {
         updateEvaluation(worthUpdatingHorizontal & (pieceBoard[2] | pieceBoard[3] | pieceBoard[4] | pieceBoard[5]));
         updateEvaluation(worthUpdatingDiagonal & (pieceBoard[2] | pieceBoard[3] | pieceBoard[6] | pieceBoard[7]));
         if (tacticalMove) {
-            updateEvaluation(pieceBoard[10] | pieceBoard[11]);
             updateEndgamePercent();
         }
         if (pawnStructureChanged) {
-            updateEvaluation(pieceBoard[10] | pieceBoard[11]);
             updatePassedPawns();
+            updatePawnAttackMap();
         }
     }
     static void undoMove(int move, int movedPiece, int captured, boolean wcsBefore, boolean wclBefore,
@@ -1405,6 +1410,7 @@ public class ChessProject {
         }
         if (pawnStructureChanged) {
             updatePassedPawns();
+            updatePawnAttackMap();
         }
     }
     static long legalMoves(int square, long checkingPieces) {
@@ -1420,11 +1426,11 @@ public class ChessProject {
             pieceSquares ^= (1L << (square - 1));
             opposingAttackMap = getCompositeBitboard(enemyPieceSquares, pieceSquares);
             pieceSquares |= (1L << (square - 1));
-            basic = legalMovesBasic(square);
+            basic = legalMovesBasic(square, checkStatus == 0);
             return basic & (~opposingAttackMap);
         }
         int origin = Long.numberOfTrailingZeros(checkingPieces);
-        basic = legalMovesBasic(square);
+        basic = legalMovesBasic(square, checkStatus == 0);
         long out = basic & absolutePinRestrictions[square-1];
         if (checkStatus == 1) out &= buildCheckRay(origin + 1, mailbox[origin]);
         if (position[5] != 0 && (basic & (1L << (position[5]-1))) != 0) {
@@ -1770,6 +1776,10 @@ public class ChessProject {
             if (type == PasserType.HELPER) passedPawnsCurrentScore -= 0.2f * (9 - getY[square-1]) * (9 - getY[square-1]) * currentEndgamePercent;
             blackPawns &= (blackPawns - 1);
         }
+    }
+    static void updatePawnAttackMap() {
+        controlledByWhitePawns = getCompositeBitboard(pieceBoard[10], 0L);
+        controlledByBlackPawns = getCompositeBitboard(pieceBoard[11], 0L);
     }
     static int simpleCheckmate() {
         /*
@@ -2316,9 +2326,10 @@ public class ChessProject {
         updateEvaluation(pieceSquares);
         updateEndgamePercent();
         updatePassedPawns();
+        updatePawnAttackMap();
         Arrays.fill(absolutePinRestrictions, -1L);
         System.out.print("Show stats? ");
-        if (scanner.nextBoolean()) {
+        if (scanner.nextInt() != 0) {
             display();
             displayStats();    
         }
