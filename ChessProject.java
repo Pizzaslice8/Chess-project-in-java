@@ -1440,6 +1440,9 @@ public class ChessProject {
                 pieceBoard[10] ^= 1L << (square-1);
                 pieceBoard[10] |= 1L << (position[5]-1);
                 pieceBoard[11] ^= 1L << (position[5]-9);
+                pieceSquares ^= 1L << (square-1);
+                pieceSquares |= 1L << (position[5]-1);
+                pieceSquares ^= 1L << (position[5]-9);
                 mailbox[square-1] = 0;
                 mailbox[position[5]-1] = 11;
                 mailbox[position[5]-9] = 0;
@@ -1448,6 +1451,9 @@ public class ChessProject {
                 pieceBoard[10] |= 1L << (square-1);
                 pieceBoard[10] ^= 1L << (position[5]-1);
                 pieceBoard[11] |= 1L << (position[5]-9);
+                pieceSquares |= 1L << (square-1);
+                pieceSquares ^= 1L << (position[5]-1);
+                pieceSquares |= 1L << (position[5]-9);
                 mailbox[square-1] = 11;
                 mailbox[position[5]-1] = 0;
                 mailbox[position[5]-9] = 12;
@@ -1456,6 +1462,9 @@ public class ChessProject {
                 pieceBoard[11] ^= 1L << (square-1);
                 pieceBoard[11] |= 1L << (position[5]-1);
                 pieceBoard[10] ^= 1L << (position[5]+7);
+                pieceSquares ^= 1L << (square-1);
+                pieceSquares |= 1L << (position[5]-1);
+                pieceSquares ^= 1L << (position[5]+7);
                 mailbox[square-1] = 0;
                 mailbox[position[5]-1] = 12;
                 mailbox[position[5]+7] = 0;
@@ -1464,6 +1473,9 @@ public class ChessProject {
                 pieceBoard[11] |= 1L << (square-1);
                 pieceBoard[11] ^= 1L << (position[5]-1);
                 pieceBoard[10] |= 1L << (position[5]+7);
+                pieceSquares |= 1L << (square-1);
+                pieceSquares ^= 1L << (position[5]-1);
+                pieceSquares |= 1L << (position[5]+7);                
                 mailbox[square-1] = 12;
                 mailbox[position[5]-1] = 0;
                 mailbox[position[5]+7] = 11;
