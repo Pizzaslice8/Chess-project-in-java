@@ -253,6 +253,19 @@ public class ChessProject {
     static float passedPawnsCurrentScore = 0.0f; 
     static float currentEndgamePercent = 0.0f;
     static long currentActivePieces = 0L;
+    //insertion sort algorithm
+    static void longsort(long[] a, int start, int end) {
+        //start is inclusive, end is exclusive
+        for (int i = start + 1; i < end; i++) {
+            long key = a[i];
+            int j = i;
+            while (j > start && a[j-1] > key) {
+                a[j] = a[j-1];
+                j--;
+            }
+            a[j] = key;
+        }
+    }
     static long relevantRookMask(int square) {
         long mask = 0L;
         int x = square % 8;
@@ -1418,13 +1431,11 @@ public class ChessProject {
         int checkStatus = Long.bitCount(checkingPieces);
         if (checkStatus > 1) {
             if (piece != 1 && piece != 2) return 0L;
-            opposingAttackMap = getCompositeBitboard(enemyPieceSquares, pieceSquares);
             return getBitboard(square-1, pieceSquares, piece) & (~opposingAttackMap);
         }
         long basic;
         if (piece == 1 || piece == 2) {
             pieceSquares ^= (1L << (square - 1));
-            opposingAttackMap = getCompositeBitboard(enemyPieceSquares, pieceSquares);
             pieceSquares |= (1L << (square - 1));
             basic = legalMovesBasic(square, checkStatus == 0);
             return basic & (~opposingAttackMap);
@@ -1589,6 +1600,7 @@ public class ChessProject {
             }
         }
         int quantity = 0;
+        opposingAttackMap = getCompositeBitboard(enemyPieceSquares, pieceSquares);
         while (squares != 0) {
             int square = Long.numberOfTrailingZeros(squares);
             long allMoves = legalMoves(square+1, check);
@@ -1623,6 +1635,7 @@ public class ChessProject {
             }
         }
         int quantity = 0;
+        opposingAttackMap = getCompositeBitboard(enemyPieceSquares, pieceSquares);
         while (squares != 0) {
             int square = Long.numberOfTrailingZeros(squares);
             long allMoves = legalMoves(square+1, check);
@@ -1645,8 +1658,7 @@ public class ChessProject {
             int score = calculateScore(legalMoveList[j]);
             movesWithScores[j] = (((long) (~score)) << 32) | (legalMoveList[j] & 0xffffffffL);
         }
-        //Insertion sort is not faster than Arrays.sort, I tried
-        Arrays.sort(movesWithScores, 0, quantity);
+        longsort(movesWithScores, 0, quantity);
         for (int j = 0; j < quantity; j++) legalMoveList[j] = (int) movesWithScores[j];
     }
     static void sortTacticalMoves(int quantity) {
@@ -1662,7 +1674,7 @@ public class ChessProject {
             materialGain += 180;
             tacticalMovesWithScores[i] = (((long) (~materialGain)) << 32) | (move & 0xffffffffL);
         }
-        Arrays.sort(tacticalMovesWithScores, 0, quantity);
+        longsort(tacticalMovesWithScores, 0, quantity);
         for (int i = 0; i < quantity; i++) tacticalMoves[i] = (int) tacticalMovesWithScores[i];
     }
     static boolean isTacticalMove(int move) {
@@ -1958,6 +1970,9 @@ public class ChessProject {
             int enPassantSquare = position[5];
             position[0] = 1 - position[0]; //make a null move
             position[5] = 0;
+            long temp = friendlyPieceSquares;
+            friendlyPieceSquares = enemyPieceSquares;
+            enemyPieceSquares = temp;
             currentZobrist ^= whiteToMove;
             currentZobrist ^= blackToMove;
             if (enPassantSquare != 0) currentZobrist ^= zobrist[enPassantSquare-1][12];
@@ -1967,6 +1982,9 @@ public class ChessProject {
             : evalDepth(nullDepth, alpha, alpha + 1, baseLeftBit, NodeType.CUT);
             position[0] = 1 - position[0]; //restore original position
             position[5] = enPassantSquare;
+            temp = friendlyPieceSquares;
+            friendlyPieceSquares = enemyPieceSquares;
+            enemyPieceSquares = temp;
             currentZobrist ^= whiteToMove;
             currentZobrist ^= blackToMove;
             if (enPassantSquare != 0) currentZobrist ^= zobrist[enPassantSquare-1][12];
