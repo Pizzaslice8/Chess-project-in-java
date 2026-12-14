@@ -631,14 +631,6 @@ public class ChessProject {
         if ((pieceBoard[11] & (1L << 35)) != 0 && (pieceBoard[11] & (1L << 36)) != 0) subtotal -= 6;
         return Math.round(subtotal + passedPawnsCurrentScore);
     }
-    static int activePieces() {
-        //test if both sides have a lot of really active pieces
-        //if true, then currentCount gives priority to piece activity, king safety, bishop pair, active rooks,
-        //if not, give priority to space, outposts
-        int reallyActive = 0;
-        
-        return reallyActive;
-    }
     static long getWhiteHoles(long whitePawns) {
         //en passant doesn't affect holes
         long whiteHoles = 0L;
