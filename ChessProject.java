@@ -1905,12 +1905,18 @@ public class ChessProject {
     static long evalDepth(int depth, int alpha, int beta, long previousResult, NodeType nodeType) {
         if (depth == maxDepth) Arrays.fill(killerMoves, false);
         if (previousResult != baseLeftBit && depth == maxDepth) {
-            //aspiration window
+            //aspiration window loop
             int evalOnly = (int)(previousResult >> 32);
-            int lower = evalOnly - 3;
-            int higher = evalOnly + 3;
-            long shallowSearch = evalDepth(depth, lower, higher, baseLeftBit, nodeType);
-            if ((shallowSearch >> 32) < higher && (shallowSearch >> 32) > lower) return shallowSearch;
+            int increment = 1;
+            int counter = 3;
+            while (increment < 5 && evalOnly - counter > alpha && evalOnly + counter < beta) {
+                //exponentially increase window a max of 4 times
+                int lower = evalOnly - counter;
+                int higher = evalOnly + counter;
+                long shallowSearch = evalDepth(depth, lower, higher, baseLeftBit, nodeType);
+                if ((shallowSearch >> 32) < higher && (shallowSearch >> 32) > lower) return shallowSearch;
+                counter *= (3 + (increment++));
+            }
         }
         int alphaOriginal = alpha;
         int betaOriginal = beta;
@@ -2082,13 +2088,19 @@ public class ChessProject {
             if (i == 0) {
                 potential = (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, nodeSequence(nodeType)) >> 32);
             } else {
-                if (!isTacticalMove(move) && !checked && depth >= 4) {
-                    //late move reductions, near leaf nodes, search at depth - 2 first, and if it performs well search at depth - 1
+                if (depth >= 4) {
+                    //late move reductions, near leaf nodes, search at reduced depth first, and if it performs well search at depth - 1
+                    int difference = Math.min(maxDepth - depth, depth - 1); //increase the further away from maxDepth, capped at depth - 1
+                    int reduction = Math.max(difference, 3);
                     if (maximizing) {
-                        int trial = (int)(evalDepth(depth - 3, alpha, alpha + 1, baseLeftBit, NodeType.CUT) >> 32);
+                        int trial = (!checked && !isTacticalMove(move))
+                        ? (int)(evalDepth(1, alpha, alpha + 1, baseLeftBit, NodeType.CUT) >> 32)
+                        : (int)(evalDepth(depth - reduction, alpha, alpha + 1, baseLeftBit, NodeType.CUT) >> 32);
                         potential = (trial > alpha) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.CUT) >> 32) : trial;
                     } else {
-                        int trial = (int)(evalDepth(depth - 3, beta - 1, beta, baseLeftBit, NodeType.CUT) >> 32);
+                        int trial = (!checked && !isTacticalMove(move))
+                        ? (int)(evalDepth(1, beta - 1, beta, baseLeftBit, NodeType.CUT) >> 32)
+                        : (int)(evalDepth(depth - reduction, beta - 1, beta, baseLeftBit, NodeType.CUT) >> 32);
                         potential = (trial < beta) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.CUT) >> 32) : trial;
                     }
                 } else {
