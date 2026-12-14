@@ -1915,10 +1915,8 @@ public class ChessProject {
         if (previousResult != baseLeftBit && depth == maxDepth) {
             //aspiration window
             int evalOnly = (int)(previousResult >> 32);
-            int lower = (evalOnly > -8192) ? evalOnly - 50 : -8192;
-            //in case previousResult[0] is less than 50 away from -8192
-            int higher = (evalOnly < 8191) ? evalOnly + 50 : 8191;
-            //in case previousResult[0] is less than 50 away from 8191
+            int lower = evalOnly - 2;
+            int higher = evalOnly + 2;
             long shallowSearch = evalDepth(depth, lower, higher, baseLeftBit, nodeType);
             if ((shallowSearch >> 32) < higher && (shallowSearch >> 32) > lower) return shallowSearch;
         }
@@ -2360,14 +2358,15 @@ public class ChessProject {
             return;
         }
         System.out.print("Depth: ");
-        maxDepth = scanner.nextInt();
+        int endDepth = scanner.nextInt();
         long lastCompleted = baseLeftBit;
-        if (maxDepth >= 0) {
-            for (int j = 0; j <= maxDepth; j++){
+        if (endDepth >= 0) {
+            for (int j = 0; j <= endDepth; j++){
                 System.out.printf("Running at depth: %d\n", j);
                 System.out.println("Calculating...");
                 long start = System.nanoTime();
                 nodes = 0L;
+                maxDepth = j;
                 lastCompleted = evalDepth(j, -8192, 8191, lastCompleted, NodeType.PV);
                 float timeTaken = (System.nanoTime() - start) / 1000000000.0f;
                 int raw = (int)(lastCompleted >> 32);
