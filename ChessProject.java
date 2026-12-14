@@ -1297,7 +1297,8 @@ public class ChessProject {
         }
     }
     static void undoMove(int move, int movedPiece, int captured, boolean wcsBefore, boolean wclBefore,
-    boolean bcsBefore, boolean bclBefore, int enPassantSquareBefore, int halfmoveBefore, long zobristBefore) {
+    boolean bcsBefore, boolean bclBefore, int enPassantSquareBefore, int halfmoveBefore, long zobristBefore,
+    float endgamePercentBefore, float passedPawnsScoreBefore, long whitePawnAttacksBefore, long blackPawnAttacksBefore) {
         undoDeep--;
         System.arraycopy(undoStack[undoDeep][0], 0, pieceActivity, 0, 64);
         System.arraycopy(undoStack[undoDeep][1], 0, material, 0, 64);
@@ -1389,13 +1390,10 @@ public class ChessProject {
         enemyPieceSquares = occupiedSquares(position[0] == 0);
         pieceSquares = whitePieceSquares | blackPieceSquares;
         currentZobrist = zobristBefore;
-        if (tacticalMove) {
-            updateEndgamePercent();
-        }
-        if (pawnStructureChanged) {
-            updatePassedPawns();
-            updatePawnAttackMap();
-        }
+        currentEndgamePercent = endgamePercentBefore;
+        passedPawnsCurrentScore = passedPawnsScoreBefore;
+        controlledByWhitePawns = whitePawnAttacksBefore;
+        controlledByBlackPawns = blackPawnAttacksBefore;
     }
     static long legalMoves(int square, long checkingPieces) {
         int piece = mailbox[square-1];
@@ -1834,11 +1832,16 @@ public class ChessProject {
                 int enPassantSquareBefore = position[5];
                 int halfmoveBefore = position[6];
                 long zobristBefore = currentZobrist;
+                float endgamePercentBefore = currentEndgamePercent;
+                float passedPawnsScoreBefore = passedPawnsCurrentScore;
+                long whitePawnAttacksBefore = controlledByWhitePawns;
+                long blackPawnAttacksBefore = controlledByBlackPawns;
                 makeMove(move);
                 int potential;
                 potential = evalQ(alpha, beta, depth + 1);
                 undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
-                bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
+                endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
                 if (maximizing) {
                     best = Math.max(best, potential);
                     alpha = Math.max(alpha, best);
@@ -1872,11 +1875,16 @@ public class ChessProject {
                 int enPassantSquareBefore = position[5];
                 int halfmoveBefore = position[6];
                 long zobristBefore = currentZobrist;
+                float endgamePercentBefore = currentEndgamePercent;
+                float passedPawnsScoreBefore = passedPawnsCurrentScore;
+                long whitePawnAttacksBefore = controlledByWhitePawns;
+                long blackPawnAttacksBefore = controlledByBlackPawns;
                 makeMove(move);
                 int potential;
                 potential = evalQ(alpha, beta, depth + 1);
                 undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
-                bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
+                endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
                 if (maximizing) {
                     best = Math.max(best, potential);
                     alpha = Math.max(alpha, best);
@@ -2002,6 +2010,10 @@ public class ChessProject {
             int enPassantSquareBefore = position[5];
             int halfmoveBefore = position[6];
             long zobristBefore = currentZobrist;
+            float endgamePercentBefore = currentEndgamePercent;
+            float passedPawnsScoreBefore = passedPawnsCurrentScore;
+            long whitePawnAttacksBefore = controlledByWhitePawns;
+            long blackPawnAttacksBefore = controlledByBlackPawns;
             makeMove(move);
             staticEval = currentCount();
             //futility pruning, prune if static evaluation is so much lower than alpha
@@ -2009,13 +2021,15 @@ public class ChessProject {
                 if (maximizing) {
                     if (staticEval + 20 < alpha) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
-                        bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                        bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
+                        endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
                         continue;
                     }
                 } else {
                     if (staticEval - 20 > beta) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
-                        bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                        bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
+                        endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
                         continue;
                     }
                 }
@@ -2025,13 +2039,15 @@ public class ChessProject {
                 if (maximizing) {
                     if (staticEval + 40 < alpha) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
-                        bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                        bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
+                        endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
                         continue;
                     }
                 } else {
                     if (staticEval - 40 > beta) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
-                        bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                        bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
+                        endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
                         continue;
                     }
                 }
@@ -2044,7 +2060,8 @@ public class ChessProject {
                         if (shallow > beta) {
                             if (++crushingMoves == 2) {
                                 undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
-                                bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                                bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
+                                endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
                                 return ((long) beta) << 32;
                             }
                         }
@@ -2052,7 +2069,8 @@ public class ChessProject {
                         if (shallow < alpha) {
                             if (++crushingMoves == 2) {
                                 undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
-                                bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+                                bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
+                                endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
                                 return ((long) alpha) << 32;
                             }
                         }
@@ -2090,7 +2108,8 @@ public class ChessProject {
                 }
             }
             undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
-            bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
+            bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
+            endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
             if (maximizing) {
                 if (potential > evaluation) {
                     evaluation = potential;
