@@ -240,7 +240,7 @@ public class ChessProject {
     static int[] dataStorage = new int[length];
     //metrics
     static int[] pieceActivity = new int[64], material = new int[64], centralControl = new int[64],
-    kingSafety = new int[64], space = new int[64], rooksSeventh = new int[64], outposts = new int[64];
+    space = new int[64], rooksSeventh = new int[64], outposts = new int[64];
     static int[][][] undoStack = new int[100][7][64];
     static long[] undoStackActivePieces = new long[100];
     static int undoDeep = 0;
@@ -524,7 +524,6 @@ public class ChessProject {
         return whiteBonus + blackBonus;
     }
     static int currentCount() {
-        Arrays.fill(kingSafety, 0);
         int whiteKingSquare = Long.numberOfTrailingZeros(pieceBoard[0]);
         int blackKingSquare = Long.numberOfTrailingZeros(pieceBoard[1]);
         float whiteKingDistance = distanceToCenter[whiteKingSquare];
@@ -560,8 +559,6 @@ public class ChessProject {
             }
             whitePiecesClose &= (whitePiecesClose - 1);
         }
-        kingSafety[whiteKingSquare] = Math.round(whiteKingActivity + whiteKingSafety);
-        kingSafety[blackKingSquare] = Math.round(blackKingActivity + blackKingSafety);       
         int outputTactical = 0;
         int outputNontactical = 0;
         int materialDifferential = 0;
@@ -858,12 +855,11 @@ public class ChessProject {
     }
     static void displayStats() {
         int materialCount = 0, pieceActivityCount = 0, centralControlCount = 0,
-        kingSafetyCount = 0, spaceCount = 0, rookCount = 0, outpostsCount = 0;
+        spaceCount = 0, rookCount = 0, outpostsCount = 0;
         for (int s = 0; s < 64; s++) {
             materialCount += material[s];
             pieceActivityCount += pieceActivity[s];
             centralControlCount += centralControl[s];
-            kingSafetyCount += kingSafety[s];
             spaceCount += space[s];
             rookCount += rooksSeventh[s];
             outpostsCount += outposts[s];
@@ -904,8 +900,6 @@ public class ChessProject {
         System.out.println(pieceActivityCount);
         System.out.print("Central control differential: ");
         System.out.println(centralControlCount);
-        System.out.print("King safety differential: ");
-        System.out.println(kingSafetyCount);
         System.out.print("Space differential: ");
         System.out.println(spaceCount);
         System.out.print("Advanced rook differential: ");
@@ -1012,7 +1006,6 @@ public class ChessProject {
         System.arraycopy(pieceActivity, 0, undoStack[undoDeep][0], 0, 64);
         System.arraycopy(material, 0, undoStack[undoDeep][1], 0, 64);
         System.arraycopy(centralControl, 0, undoStack[undoDeep][2], 0, 64);
-        System.arraycopy(kingSafety, 0, undoStack[undoDeep][3], 0, 64);
         System.arraycopy(space, 0, undoStack[undoDeep][4], 0, 64);
         System.arraycopy(rooksSeventh, 0, undoStack[undoDeep][5], 0, 64);
         System.arraycopy(outposts, 0, undoStack[undoDeep][6], 0, 64);
@@ -1309,7 +1302,6 @@ public class ChessProject {
         System.arraycopy(undoStack[undoDeep][0], 0, pieceActivity, 0, 64);
         System.arraycopy(undoStack[undoDeep][1], 0, material, 0, 64);
         System.arraycopy(undoStack[undoDeep][2], 0, centralControl, 0, 64);
-        System.arraycopy(undoStack[undoDeep][3], 0, kingSafety, 0, 64);
         System.arraycopy(undoStack[undoDeep][4], 0, space, 0, 64);
         System.arraycopy(undoStack[undoDeep][5], 0, rooksSeventh, 0, 64);
         System.arraycopy(undoStack[undoDeep][6], 0, outposts, 0, 64);
