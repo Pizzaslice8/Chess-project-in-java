@@ -253,19 +253,6 @@ public class ChessProject {
     static float passedPawnsCurrentScore = 0.0f; 
     static float currentEndgamePercent = 0.0f;
     static long currentActivePieces = 0L;
-    //insertion sort algorithm
-    static void longsort(long[] a, int start, int end) {
-        //start is inclusive, end is exclusive
-        for (int i = start + 1; i < end; i++) {
-            long key = a[i];
-            int j = i;
-            while (j > start && a[j-1] > key) {
-                a[j] = a[j-1];
-                j--;
-            }
-            a[j] = key;
-        }
-    }
     static long relevantRookMask(int square) {
         long mask = 0L;
         int x = square % 8;
@@ -1658,7 +1645,7 @@ public class ChessProject {
             int score = calculateScore(legalMoveList[j]);
             movesWithScores[j] = (((long) (~score)) << 32) | (legalMoveList[j] & 0xffffffffL);
         }
-        longsort(movesWithScores, 0, quantity);
+        Arrays.sort(movesWithScores, 0, quantity);
         for (int j = 0; j < quantity; j++) legalMoveList[j] = (int) movesWithScores[j];
     }
     static void sortTacticalMoves(int quantity) {
@@ -1674,7 +1661,7 @@ public class ChessProject {
             materialGain += 180;
             tacticalMovesWithScores[i] = (((long) (~materialGain)) << 32) | (move & 0xffffffffL);
         }
-        longsort(tacticalMovesWithScores, 0, quantity);
+        Arrays.sort(tacticalMovesWithScores, 0, quantity);
         for (int i = 0; i < quantity; i++) tacticalMoves[i] = (int) tacticalMovesWithScores[i];
     }
     static boolean isTacticalMove(int move) {
