@@ -1915,8 +1915,8 @@ public class ChessProject {
         if (previousResult != baseLeftBit && depth == maxDepth) {
             //aspiration window
             int evalOnly = (int)(previousResult >> 32);
-            int lower = evalOnly - 2;
-            int higher = evalOnly + 2;
+            int lower = evalOnly - 3;
+            int higher = evalOnly + 3;
             long shallowSearch = evalDepth(depth, lower, higher, baseLeftBit, nodeType);
             if ((shallowSearch >> 32) < higher && (shallowSearch >> 32) > lower) return shallowSearch;
         }
@@ -1981,18 +1981,18 @@ public class ChessProject {
         if ((depth == 2 || depth == 3) && alphaBetaReduced && !checked && nodeType != NodeType.PV && depth < maxDepth) {
             //reverse futility pruning, return beta if static evaluation is so much higher than beta
             if (maximizing) {
-                if (staticEval - 10 > beta) return ((long) beta) << 32;
+                if (staticEval - 20 > beta) return ((long) beta) << 32;
             } else {
-                if (staticEval + 10 < alpha) return ((long) alpha) << 32;
+                if (staticEval + 20 < alpha) return ((long) alpha) << 32;
             }
         }
         if (depth == 0) return ((long)evalQ(alpha, beta, 0)) << 32;
         //razoring, drop to quiescence search if static evaluation is so much lower than alpha
         if (depth == 1 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
             if (maximizing) {
-                if (staticEval + 10 < alpha) return ((long)evalQ(alpha, beta, 0)) << 32;
+                if (staticEval + 20 < alpha) return ((long)evalQ(alpha, beta, 0)) << 32;
             } else {
-                if (staticEval - 10 > beta) return ((long)evalQ(alpha, beta, 0)) << 32;
+                if (staticEval - 20 > beta) return ((long)evalQ(alpha, beta, 0)) << 32;
             }
         }
         int quantity = generateMoves();
@@ -2023,13 +2023,13 @@ public class ChessProject {
             //futility pruning, prune if static evaluation is so much lower than alpha
             if (depth == 1 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
                 if (maximizing) {
-                    if (staticEval + 10 < alpha) {
+                    if (staticEval + 20 < alpha) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                         bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
                         continue;
                     }
                 } else {
-                    if (staticEval - 10 > beta) {
+                    if (staticEval - 20 > beta) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                         bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
                         continue;
@@ -2039,13 +2039,13 @@ public class ChessProject {
             //extended futility pruning, prune if static evaluation is a ton less than alpha
             if (depth == 2 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
                 if (maximizing) {
-                    if (staticEval + 20 < alpha) {
+                    if (staticEval + 40 < alpha) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                         bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
                         continue;
                     }
                 } else {
-                    if (staticEval - 20 > beta) {
+                    if (staticEval - 40 > beta) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                         bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore);
                         continue;
