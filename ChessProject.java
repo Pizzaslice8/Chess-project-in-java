@@ -1855,6 +1855,7 @@ public class ChessProject {
             quantity = generateTacticalMoves();
             sortTacticalMoves(quantity);
             System.arraycopy(tacticalMoves, 0, movesStorageQ[depth], 0, quantity);
+            moveLoop:
             for (int i = 0; i < quantity; i++) {
                 if (movesStorageQ[depth][i] == 0) break;
                 int move = movesStorageQ[depth][i];
@@ -1864,9 +1865,20 @@ public class ChessProject {
                 if (extractEnd(move) == position[5] && (movedPiece == 11 || movedPiece == 12)) {
                     if (maximizing ? (best + 20 > alpha) : (best - 20 > beta)) continue;
                 } else {
-                    if (maximizing
-                    ? (best + Math.abs(materialWorth[captured]) + 10 < alpha)
-                    : (best - Math.abs(materialWorth[captured]) - 10 > beta)) continue;
+                    if (captured != 0) {
+                        //look at all less valuable enemy pieces to see if the square is controlled
+                        for (int counter = movedPiece + ((movedPiece % 2 == 1) ? 1 : -1); counter <= 12; counter += 2) {
+                            long reverseVision = getBitboard(extractEnd(move) - 1, pieceSquares, (
+                                (counter == 11)
+                                ? 12 : (counter == 12)
+                                ? 11 : counter
+                            ));
+                            if ((reverseVision & pieceBoard[counter - 1]) != 0) continue moveLoop;
+                        }
+                        if (maximizing
+                        ? (best + Math.abs(materialWorth[captured]) + 10 < alpha)
+                        : (best - Math.abs(materialWorth[captured]) - 10 > beta)) continue;
+                    }
                 }
                 boolean wcsBefore = position[1] == 1;
                 boolean wclBefore = position[2] == 1;
