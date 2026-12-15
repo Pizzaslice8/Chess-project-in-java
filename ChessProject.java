@@ -2,6 +2,19 @@ import java.util.Scanner;
 import java.util.Arrays;
 import java.util.Random;
 
+interface Prunes {
+    boolean DELTA = true;
+    boolean ASPIRATION = true;
+    boolean NULL_MOVE = true;
+    boolean REVERSE_FUTILITY = true;
+    boolean RAZORING = true;
+    boolean FUTILITY = true;
+    boolean EXTENDED_FUTILITY = true;
+    boolean MULTI_CUT = true;
+    boolean PVS = true;
+    boolean LMR = true;
+    boolean TT = true;
+}
 public class ChessProject {
     /*
 
@@ -1561,9 +1574,13 @@ public class ChessProject {
                 long fullVisionPotential = getBitboard(pieceSquare, enemyPieces, pieceid);
                 if (mailbox[pieceSquare] >= 3 && mailbox[pieceSquare] <= 8) {
                     long intercepting = fullVisionPotential & friendlyPieces;
-                    if (Long.bitCount(intercepting) == 1)
-                    absolutePinRestrictions[Long.numberOfTrailingZeros(intercepting)] = (fullVisionPotential
-                    | (1L << pieceSquare)) & (~(pieceBoard[0] | pieceBoard[1]));
+                    if (Long.bitCount(intercepting) == 1) {
+                        long pinRay = getBitboard(pieceSquare, pieceSquares ^ intercepting, pieceid);
+                        if ((pinRay & pieceBoard[1 - position[0]]) != 0) {
+                            absolutePinRestrictions[Long.numberOfTrailingZeros(intercepting)] = (pinRay
+                            | (1L << pieceSquare)) & (~(pieceBoard[0] | pieceBoard[1]));
+                        }
+                    }
                 }
                 enemyPiecesCopy &= (enemyPiecesCopy - 1);
             }
@@ -1596,9 +1613,13 @@ public class ChessProject {
                 long fullVisionPotential = getBitboard(pieceSquare, enemyPieces, pieceid);
                 if (mailbox[pieceSquare] >= 3 && mailbox[pieceSquare] <= 8) {
                     long intercepting = fullVisionPotential & friendlyPieces;
-                    if (Long.bitCount(intercepting) == 1)
-                    absolutePinRestrictions[Long.numberOfTrailingZeros(intercepting)] = (fullVisionPotential
-                    | (1L << pieceSquare)) & (~(pieceBoard[0] | pieceBoard[1]));
+                    if (Long.bitCount(intercepting) == 1) {
+                        long pinRay = getBitboard(pieceSquare, pieceSquares ^ intercepting, pieceid);
+                        if ((pinRay & pieceBoard[1 - position[0]]) != 0) {
+                            absolutePinRestrictions[Long.numberOfTrailingZeros(intercepting)] = (pinRay
+                            | (1L << pieceSquare)) & (~(pieceBoard[0] | pieceBoard[1]));
+                        }
+                    }
                 }
                 enemyPiecesCopy &= (enemyPiecesCopy - 1);
             }
@@ -1803,7 +1824,7 @@ public class ChessProject {
         nodes++;
         boolean maximizing = position[0] == 1;
         boolean checked = inCheck();
-        int best = currentCount();
+        int best = checked ? (maximizing ? -8191 : 8192) : currentCount();
         if (!checked) {
             if (maximizing) {
                 if (best >= beta) return best;
@@ -1862,22 +1883,24 @@ public class ChessProject {
                 int movedPiece = mailbox[extractStart(move) - 1];
                 int captured = mailbox[extractEnd(move) - 1];
                 //delta pruning, prune if current score + material worth + a margin is still unable to raise alpha
-                if (extractEnd(move) == position[5] && (movedPiece == 11 || movedPiece == 12)) {
-                    if (maximizing ? (best + 20 > alpha) : (best - 20 > beta)) continue;
-                } else {
-                    if (captured != 0) {
-                        //look at all less valuable enemy pieces to see if the square is controlled
-                        for (int counter = movedPiece + ((movedPiece % 2 == 1) ? 1 : -1); counter <= 12; counter += 2) {
-                            long reverseVision = getBitboard(extractEnd(move) - 1, pieceSquares, (
-                                (counter == 11)
-                                ? 12 : (counter == 12)
-                                ? 11 : counter
-                            ));
-                            if ((reverseVision & pieceBoard[counter - 1]) != 0) continue moveLoop;
+                if (Prunes.DELTA) {
+                    if (extractEnd(move) == position[5] && (movedPiece == 11 || movedPiece == 12)) {
+                        if (maximizing ? (best + 20 > alpha) : (best - 20 > beta)) continue;
+                    } else {
+                        if (captured != 0) {
+                            //look at all less valuable enemy pieces to see if the square is controlled
+                            for (int counter = movedPiece + ((movedPiece % 2 == 1) ? 1 : -1); counter <= 12; counter += 2) {
+                                long reverseVision = getBitboard(extractEnd(move) - 1, pieceSquares, (
+                                    (counter == 11)
+                                    ? 12 : (counter == 12)
+                                    ? 11 : counter
+                                ));
+                                if ((reverseVision & pieceBoard[counter - 1]) != 0) continue moveLoop;
+                            }
+                            if (maximizing
+                            ? (best + Math.abs(materialWorth[captured]) + 10 < alpha)
+                            : (best - Math.abs(materialWorth[captured]) - 10 > beta)) continue;
                         }
-                        if (maximizing
-                        ? (best + Math.abs(materialWorth[captured]) + 10 < alpha)
-                        : (best - Math.abs(materialWorth[captured]) - 10 > beta)) continue;
                     }
                 }
                 boolean wcsBefore = position[1] == 1;
@@ -1916,7 +1939,7 @@ public class ChessProject {
     }
     static long evalDepth(int depth, int alpha, int beta, long previousResult, NodeType nodeType) {
         if (depth == maxDepth) Arrays.fill(killerMoves, false);
-        if (previousResult != baseLeftBit && depth == maxDepth) {
+        if (Prunes.ASPIRATION && previousResult != baseLeftBit && depth == maxDepth) {
             //aspiration window loop
             int evalOnly = (int)(previousResult >> 32);
             int increment = 1;
@@ -1958,7 +1981,7 @@ public class ChessProject {
         boolean maximizing = position[0] == 1;
         boolean alphaBetaReduced = maximizing ? beta < 8191 : alpha > -8192;
         boolean checked = inCheck();
-        if (depth > 2 && alphaBetaReduced && !pawnEndgame()
+        if (Prunes.NULL_MOVE && depth > 2 && alphaBetaReduced && !pawnEndgame()
         && !checked && depth < maxDepth && Long.bitCount(currentActivePieces) > 2 && nodeType != NodeType.PV) { //don't want to do this at the root node
             //null move pruning, pass the move and if the position is stil really good, return beta
             long evalPass;
@@ -1988,7 +2011,7 @@ public class ChessProject {
             }
         }
         int staticEval = currentCount();
-        if ((depth == 2 || depth == 3) && alphaBetaReduced && !checked && nodeType != NodeType.PV && depth < maxDepth) {
+        if (Prunes.REVERSE_FUTILITY && (depth == 2 || depth == 3) && alphaBetaReduced && !checked && nodeType != NodeType.PV && depth < maxDepth) {
             //reverse futility pruning, return beta if static evaluation is so much higher than beta
             if (maximizing) {
                 if (staticEval - 20 > beta) return ((long) beta) << 32;
@@ -1998,7 +2021,7 @@ public class ChessProject {
         }
         if (depth == 0) return ((long)evalQ(alpha, beta, 0)) << 32;
         //razoring, drop to quiescence search if static evaluation is so much lower than alpha
-        if (depth == 1 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
+        if (Prunes.RAZORING && depth == 1 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
             if (maximizing) {
                 if (staticEval + 20 < alpha) return ((long)evalQ(alpha, beta, 0)) << 32;
             } else {
@@ -2021,6 +2044,7 @@ public class ChessProject {
             int move = movesStorage[depth - 1][i];
             int movedPiece = mailbox[extractStart(move) - 1];
             int captured = mailbox[extractEnd(move) - 1];
+            boolean tacticalMove = isTacticalMove(move);
             boolean wcsBefore = position[1] == 1;
             boolean wclBefore = position[2] == 1;
             boolean bcsBefore = position[3] == 1;
@@ -2033,9 +2057,10 @@ public class ChessProject {
             long whitePawnAttacksBefore = controlledByWhitePawns;
             long blackPawnAttacksBefore = controlledByBlackPawns;
             makeMove(move);
+            boolean givesCheck = inCheck();
             staticEval = currentCount();
             //futility pruning, prune if static evaluation is so much lower than alpha
-            if (depth == 1 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
+            if (Prunes.FUTILITY && depth == 1 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
                 if (maximizing) {
                     if (staticEval + 20 < alpha) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
@@ -2053,7 +2078,7 @@ public class ChessProject {
                 }
             }
             //extended futility pruning, prune if static evaluation is a ton less than alpha
-            if (depth == 2 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
+            if (Prunes.EXTENDED_FUTILITY && depth == 2 && alphaBetaReduced && !checked && nodeType == NodeType.ALL && depth < maxDepth) {
                 if (maximizing) {
                     if (staticEval + 40 < alpha) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
@@ -2070,13 +2095,13 @@ public class ChessProject {
                     }
                 }
             }
-            //multi-cut, search the first 5 moves at super shallow depth, if 2 or more beat beta, return beta
-            if (zeroWindow && i < 5 && depth > 3) {
+            //multi-cut, search the first 6 moves at super shallow depth, if 3 or more beat beta, return beta
+            if (Prunes.MULTI_CUT && zeroWindow && i < 6 && depth > 3) {
                 int shallow = (int)(evalDepth(depth - 3, alpha, beta, baseLeftBit, NodeType.CUT) >> 32);
                 if (nodeType != NodeType.PV) {
                     if (maximizing) {
                         if (shallow > beta) {
-                            if (++crushingMoves == 2) {
+                            if (++crushingMoves == 3) {
                                 undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                                 bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
                                 endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
@@ -2085,7 +2110,7 @@ public class ChessProject {
                         }
                     } else {
                         if (shallow < alpha) {
-                            if (++crushingMoves == 2) {
+                            if (++crushingMoves == 3) {
                                 undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                                 bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
                                 endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
@@ -2097,22 +2122,22 @@ public class ChessProject {
             }
             int potential;
             //principal variation search, search the first move fully, then search subsequent moves with zero window and do a full search if it performs well
-            if (i == 0) {
+            if (!Prunes.PVS || i == 0) {
                 potential = (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, nodeSequence(nodeType)) >> 32);
             } else {
-                if (depth >= 4) {
+                if (depth >= 4 && Prunes.LMR) {
                     //late move reductions, near leaf nodes, search at reduced depth first, and if it performs well search at depth - 1
-                    int difference = Math.min(maxDepth - depth, depth - 1); //increase the further away from maxDepth, capped at depth - 1
-                    int reduction = Math.max(difference, 3);
+                    int reduction = i >= 8 ? 2 : 1;
+                    int reducedDepth = Math.max(1, depth - 1 - reduction);
                     if (maximizing) {
-                        int trial = (!checked && !isTacticalMove(move))
-                        ? (int)(evalDepth(1, alpha, alpha + 1, baseLeftBit, NodeType.CUT) >> 32)
-                        : (int)(evalDepth(depth - reduction, alpha, alpha + 1, baseLeftBit, NodeType.CUT) >> 32);
+                        int trial = (!checked && !tacticalMove && !givesCheck)
+                        ? (int)(evalDepth(reducedDepth, alpha, alpha + 1, baseLeftBit, NodeType.CUT) >> 32)
+                        : (int)(evalDepth(depth - 1, alpha, alpha + 1, baseLeftBit, NodeType.CUT) >> 32);
                         potential = (trial > alpha) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.CUT) >> 32) : trial;
                     } else {
-                        int trial = (!checked && !isTacticalMove(move))
-                        ? (int)(evalDepth(1, beta - 1, beta, baseLeftBit, NodeType.CUT) >> 32)
-                        : (int)(evalDepth(depth - reduction, beta - 1, beta, baseLeftBit, NodeType.CUT) >> 32);
+                        int trial = (!checked && !tacticalMove && !givesCheck)
+                        ? (int)(evalDepth(reducedDepth, beta - 1, beta, baseLeftBit, NodeType.CUT) >> 32)
+                        : (int)(evalDepth(depth - 1, beta - 1, beta, baseLeftBit, NodeType.CUT) >> 32);
                         potential = (trial < beta) ? (int)(evalDepth(depth - 1, alpha, beta, baseLeftBit, NodeType.CUT) >> 32) : trial;
                     }
                 } else {
@@ -2154,7 +2179,7 @@ public class ChessProject {
             }
         }
         bound = evaluation <= alphaOriginal ? 1 : evaluation >= betaOriginal ? -1 : 0;
-        store(evaluation, bestMove, depth, bound);
+        if (Prunes.TT) store(evaluation, bestMove, depth, bound);
         return (((long) evaluation) << 32) | bestMove;
     }
     public static void main(String[] args) {
