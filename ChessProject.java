@@ -244,7 +244,7 @@ public class ChessProject {
     static byte[] mailbox = new byte[64];
     static int maxDepth;
     //move ordering heuristics
-    static boolean[] killerMoves = new boolean[4096];
+    static boolean[][] killerMoves = new boolean[100][4096];
     static int[] history = new int[4096];
     static int historyStored = 0;
     //transposition table
@@ -266,6 +266,7 @@ public class ChessProject {
     static float passedPawnsCurrentScore = 0.0f; 
     static float currentEndgamePercent = 0.0f;
     static long currentActivePieces = 0L;
+    static int currentPawnStructureScore = 0;
     static long relevantRookMask(int square) {
         long mask = 0L;
         int x = square % 8;
@@ -483,7 +484,7 @@ public class ChessProject {
         int moveStart = extractStart(move) - 1;
         int moveEnd = extractEnd(move) - 1;
         int requiredIndex = (moveStart << 6) | moveEnd;
-        killerMoves[requiredIndex] = true;
+        killerMoves[depth-1][requiredIndex] = true;
         history[requiredIndex] = Math.min(history[requiredIndex] + 1, 500); //store history
     }
     static void store(int evaluation, int bestMove, int depth, int bound) {
@@ -601,44 +602,7 @@ public class ChessProject {
             else materialModifier = 3;
         }
         float subtotal = activePiecesModifier * tacticalOutput
-        + (1 - activePiecesModifier) * nontacticalOutput+ materialDifferential * materialModifier;
-        /* Pawn structure considerations:
-        - central isolated pawn: penalty 0.2, if the square in front is occupied by a knight, penalty 0.5
-        - doubled pawns: penalty 0.3
-        - tripled pawns (or more): penalty 0.7
-        - central pawn duo: reward 0.6
-        */
-        for (int i = 0; i < 8; i++) {
-            int whitePawnStack = Long.bitCount(pieceBoard[10] & fileref[i]);
-            int blackPawnStack = Long.bitCount(pieceBoard[11] & fileref[i]);
-            if (whitePawnStack == 2) subtotal -= 3;
-            else if (whitePawnStack >= 3) subtotal -= 7;
-            if (blackPawnStack == 2) subtotal += 3;
-            else if (blackPawnStack >= 3) subtotal += 7;
-        }
-        long whitePawnsToConsider = pieceBoard[10] & 0x3c3c3c3c0000L;
-        long blackPawnsToConsider = pieceBoard[11] & 0x3c3c3c3c0000L;
-        while (whitePawnsToConsider != 0) {
-            int square = Long.numberOfTrailingZeros(whitePawnsToConsider) + 1;
-            int file = getX[square-1];
-            //will NEVER throw array index out of bounds exception because only central files are considered
-            if ((pieceBoard[10] & fileref[file]) == 0 && (pieceBoard[10] & fileref[file-2]) == 0) {
-                if ((pieceBoard[9] & (1L << (square + 7))) == 0) subtotal -= 5;
-                else subtotal -= 2;
-            }
-            whitePawnsToConsider &= (whitePawnsToConsider - 1);
-        }
-        while (blackPawnsToConsider != 0) {
-            int square = Long.numberOfTrailingZeros(blackPawnsToConsider) + 1;
-            int file = getX[square-1];
-            if ((pieceBoard[11] & fileref[file]) == 0 && (pieceBoard[11] & fileref[file-2]) == 0) {
-                if ((pieceBoard[8] & (1L << (square - 9))) == 0) subtotal += 5;
-                else subtotal += 2;
-            }
-            blackPawnsToConsider &= (blackPawnsToConsider - 1);
-        }
-        if ((pieceBoard[10] & (1L << 27)) != 0 && (pieceBoard[10] & (1L << 28)) != 0) subtotal += 6;
-        if ((pieceBoard[11] & (1L << 35)) != 0 && (pieceBoard[11] & (1L << 36)) != 0) subtotal -= 6;
+        + (1 - activePiecesModifier) * nontacticalOutput + materialDifferential * materialModifier + currentPawnStructureScore;
         return Math.round(subtotal + passedPawnsCurrentScore);
     }
     static long getWhiteHoles(long whitePawns) {
@@ -892,7 +856,7 @@ public class ChessProject {
             System.out.printf("%c%d%c%d", ((char)(x1 + 96)), y1, ((char)(x2 + 96)), y2);
             System.out.print(", ");
         }
-        sortMoves(quantity);
+        sortMoves(quantity, 99);
         System.out.println("");
         System.out.print("After move ordering: ");
         for (int i = 0; i < quantity; i++) {
@@ -1307,11 +1271,12 @@ public class ChessProject {
         if (pawnStructureChanged) {
             updatePassedPawns();
             updatePawnAttackMap();
+            updatePawnStructure();
         }
     }
     static void undoMove(int move, int movedPiece, int captured, boolean wcsBefore, boolean wclBefore,
     boolean bcsBefore, boolean bclBefore, int enPassantSquareBefore, int halfmoveBefore, long zobristBefore,
-    float endgamePercentBefore, float passedPawnsScoreBefore, long whitePawnAttacksBefore, long blackPawnAttacksBefore) {
+    float endgamePercentBefore, float passedPawnsScoreBefore, long whitePawnAttacksBefore, long blackPawnAttacksBefore, int pawnStructureBefore) {
         undoDeep--;
         System.arraycopy(undoStack[undoDeep][0], 0, pieceActivity, 0, 64);
         System.arraycopy(undoStack[undoDeep][1], 0, material, 0, 64);
@@ -1407,6 +1372,7 @@ public class ChessProject {
         passedPawnsCurrentScore = passedPawnsScoreBefore;
         controlledByWhitePawns = whitePawnAttacksBefore;
         controlledByBlackPawns = blackPawnAttacksBefore;
+        currentPawnStructureScore = pawnStructureBefore;
     }
     static long legalMoves(int square, long checkingPieces) {
         int piece = mailbox[square-1];
@@ -1503,7 +1469,7 @@ public class ChessProject {
         }
         return output;
     }
-    static int calculateScore(int move) {
+    static int calculateScore(int move, int depth) {
         int start = extractStart(move);
         int end = extractEnd(move);
         int piece = mailbox[start-1];
@@ -1535,7 +1501,7 @@ public class ChessProject {
         }
         int neededIndex = ((start - 1) << 6) | (end - 1);
         //killer moves heuristic
-        if (killerMoves[neededIndex]) return Integer.MAX_VALUE - 362;
+        if (killerMoves[depth][neededIndex]) return Integer.MAX_VALUE - 362;
         //history heuristic
         int timesAppeared = history[neededIndex];
         if (timesAppeared != 0) return (Integer.MAX_VALUE - 373) + timesAppeared;
@@ -1637,7 +1603,7 @@ public class ChessProject {
         }
         return quantity;
     }
-    static void sortMoves(int quantity) {
+    static void sortMoves(int quantity, int depth) {
         int t = getTranspositionIndex();
         int hashedMove = (t == -1) ? 0 : extractTranspositionData(dataStorage[t], 1);
         for (int j = 0; j < quantity; j++) {
@@ -1645,7 +1611,7 @@ public class ChessProject {
                 movesWithScores[j] = (((long) (Integer.MIN_VALUE)) << 32) | (hashedMove & 0xffffffffL);
                 continue;
             }
-            int score = calculateScore(legalMoveList[j]);
+            int score = calculateScore(legalMoveList[j], depth);
             movesWithScores[j] = (((long) (~score)) << 32) | (legalMoveList[j] & 0xffffffffL);
         }
         Arrays.sort(movesWithScores, 0, quantity);
@@ -1791,6 +1757,41 @@ public class ChessProject {
             blackPawns &= (blackPawns - 1);
         }
     }
+    static void updatePawnStructure() {
+        currentPawnStructureScore = 0;
+        for (int i = 0; i < 8; i++) {
+            int whitePawnStack = Long.bitCount(pieceBoard[10] & fileref[i]);
+            int blackPawnStack = Long.bitCount(pieceBoard[11] & fileref[i]);
+            if (whitePawnStack == 2) currentPawnStructureScore -= 3;
+            else if (whitePawnStack >= 3) currentPawnStructureScore -= 7;
+            if (blackPawnStack == 2) currentPawnStructureScore += 3;
+            else if (blackPawnStack >= 3) currentPawnStructureScore += 7;
+        }
+        long whitePawnsToConsider = pieceBoard[10] & 0x3c3c3c3c0000L;
+        long blackPawnsToConsider = pieceBoard[11] & 0x3c3c3c3c0000L;
+        while (whitePawnsToConsider != 0) {
+            int square = Long.numberOfTrailingZeros(whitePawnsToConsider) + 1;
+            int file = getX[square-1];
+            //will NEVER throw array index out of bounds exception because only central files are considered
+            if ((pieceBoard[10] & fileref[file]) == 0 && (pieceBoard[10] & fileref[file-2]) == 0) {
+                if ((pieceBoard[9] & (1L << (square + 7))) == 0) currentPawnStructureScore -= 5;
+                else currentPawnStructureScore -= 2;
+            }
+            whitePawnsToConsider &= (whitePawnsToConsider - 1);
+        }
+        while (blackPawnsToConsider != 0) {
+            int square = Long.numberOfTrailingZeros(blackPawnsToConsider) + 1;
+            int file = getX[square-1];
+            if ((pieceBoard[11] & fileref[file]) == 0 && (pieceBoard[11] & fileref[file-2]) == 0) {
+                if ((pieceBoard[8] & (1L << (square - 9))) == 0) currentPawnStructureScore += 5;
+                else currentPawnStructureScore += 2;
+            }
+            blackPawnsToConsider &= (blackPawnsToConsider - 1);
+        }
+        if ((pieceBoard[10] & (1L << 27)) != 0 && (pieceBoard[10] & (1L << 28)) != 0) currentPawnStructureScore += 6;
+        if ((pieceBoard[11] & (1L << 35)) != 0 && (pieceBoard[11] & (1L << 36)) != 0) currentPawnStructureScore -= 6;
+        
+    }
     static void updatePawnAttackMap() {
         controlledByWhitePawns = getCompositeBitboard(pieceBoard[10], 0L);
         controlledByBlackPawns = getCompositeBitboard(pieceBoard[11], 0L);
@@ -1839,7 +1840,7 @@ public class ChessProject {
         int quantity;
         if (checked) {
             quantity = generateMoves();
-            sortMoves(quantity);
+            sortMoves(quantity, 99);
             System.arraycopy(legalMoveList, 0, movesStorageQ[depth], 0, quantity);
             for (int i = 0; i < quantity; i++) {
                 if (movesStorageQ[depth][i] == 0) break;
@@ -1857,12 +1858,13 @@ public class ChessProject {
                 float passedPawnsScoreBefore = passedPawnsCurrentScore;
                 long whitePawnAttacksBefore = controlledByWhitePawns;
                 long blackPawnAttacksBefore = controlledByBlackPawns;
+                int pawnStructureBefore = currentPawnStructureScore;
                 makeMove(move);
                 int potential;
                 potential = evalQ(alpha, beta, depth + 1);
                 undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                 bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
-                endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
+                endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore, pawnStructureBefore);
                 if (maximizing) {
                     best = Math.max(best, potential);
                     alpha = Math.max(alpha, best);
@@ -1914,12 +1916,13 @@ public class ChessProject {
                 float passedPawnsScoreBefore = passedPawnsCurrentScore;
                 long whitePawnAttacksBefore = controlledByWhitePawns;
                 long blackPawnAttacksBefore = controlledByBlackPawns;
+                int pawnStructureBefore = currentPawnStructureScore;
                 makeMove(move);
                 int potential;
                 potential = evalQ(alpha, beta, depth + 1);
                 undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                 bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
-                endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
+                endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore, pawnStructureBefore);
                 if (maximizing) {
                     best = Math.max(best, potential);
                     alpha = Math.max(alpha, best);
@@ -1938,7 +1941,6 @@ public class ChessProject {
         return NodeType.PV;
     }
     static long evalDepth(int depth, int alpha, int beta, long previousResult, NodeType nodeType) {
-        if (depth == maxDepth) Arrays.fill(killerMoves, false);
         if (Prunes.ASPIRATION && previousResult != baseLeftBit && depth == maxDepth) {
             //aspiration window loop
             int evalOnly = (int)(previousResult >> 32);
@@ -2033,7 +2035,7 @@ public class ChessProject {
             if (checked) return (position[0] == 1) ? (-4000L << 32) : (4000L << 32);
             return 0;
         }
-        sortMoves(quantity);
+        sortMoves(quantity, depth);
         System.arraycopy(legalMoveList, 0, movesStorage[depth - 1], 0, quantity);
         int evaluation = maximizing ? -8192 : 8191;
         int bestMove = 0;
@@ -2056,6 +2058,7 @@ public class ChessProject {
             float passedPawnsScoreBefore = passedPawnsCurrentScore;
             long whitePawnAttacksBefore = controlledByWhitePawns;
             long blackPawnAttacksBefore = controlledByBlackPawns;
+            int pawnStructureBefore = currentPawnStructureScore;
             makeMove(move);
             boolean givesCheck = inCheck();
             staticEval = currentCount();
@@ -2065,14 +2068,14 @@ public class ChessProject {
                     if (staticEval + 20 < alpha) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                         bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
-                        endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
+                        endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore, pawnStructureBefore);
                         continue;
                     }
                 } else {
                     if (staticEval - 20 > beta) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                         bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
-                        endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
+                        endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore, pawnStructureBefore);
                         continue;
                     }
                 }
@@ -2083,14 +2086,14 @@ public class ChessProject {
                     if (staticEval + 40 < alpha) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                         bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
-                        endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
+                        endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore, pawnStructureBefore);
                         continue;
                     }
                 } else {
                     if (staticEval - 40 > beta) {
                         undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                         bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
-                        endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
+                        endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore, pawnStructureBefore);
                         continue;
                     }
                 }
@@ -2104,7 +2107,7 @@ public class ChessProject {
                             if (++crushingMoves == 3) {
                                 undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                                 bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
-                                endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
+                                endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore, pawnStructureBefore);
                                 return ((long) beta) << 32;
                             }
                         }
@@ -2113,7 +2116,7 @@ public class ChessProject {
                             if (++crushingMoves == 3) {
                                 undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
                                 bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
-                                endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
+                                endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore, pawnStructureBefore);
                                 return ((long) alpha) << 32;
                             }
                         }
@@ -2158,7 +2161,7 @@ public class ChessProject {
             }
             undoMove(move, movedPiece, captured, wcsBefore, wclBefore, bcsBefore,
             bclBefore, enPassantSquareBefore, halfmoveBefore, zobristBefore,
-            endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore);
+            endgamePercentBefore, passedPawnsScoreBefore, whitePawnAttacksBefore, blackPawnAttacksBefore, pawnStructureBefore);
             if (maximizing) {
                 if (potential > evaluation) {
                     evaluation = potential;
@@ -2394,6 +2397,7 @@ public class ChessProject {
         updateEndgamePercent();
         updatePassedPawns();
         updatePawnAttackMap();
+        updatePawnStructure();
         Arrays.fill(absolutePinRestrictions, -1L);
         System.out.print("Show stats? ");
         if (scanner.nextInt() != 0) {
